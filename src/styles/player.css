@@ -234,6 +234,15 @@
   flex-wrap: wrap;
 }
 
+.jk-key,
+.jk-chip,
+.jk-juke__go,
+.jk-juke__all {
+  background-color: var(--glass-bg);
+  background-image: var(--glass-control);
+  box-shadow: var(--shadow-control);
+}
+
 .jk-key {
   display: grid;
   place-items: center;
@@ -245,7 +254,6 @@
   padding: 0;
   border-radius: var(--r-full);
   border: 1px solid var(--glass-border);
-  background: var(--glass-bg);
   color: var(--ink-soft);
   cursor: pointer;
   transition: color 0.18s ease, border-color 0.18s ease,
@@ -255,7 +263,7 @@
 .jk-key:hover {
   color: var(--ink);
   border-color: var(--glass-border-lit);
-  background: var(--glass-bg-strong);
+  background-color: var(--glass-bg-strong);
   transform: translateY(-2px);
 }
 
@@ -272,13 +280,13 @@
 .jk-key--play {
   width: 3.5rem;
   height: 3.5rem;
-  background: var(--seal);
+  background-color: var(--seal);
   border-color: transparent;
   color: var(--sand-990);
 }
 
 .jk-key--play:hover {
-  background: var(--seal-hover);
+  background-color: var(--seal-hover);
   color: var(--sand-990);
   border-color: transparent;
 }
@@ -573,7 +581,8 @@
 }
 
 .jk-row.is-on {
-  background: var(--seal-wash);
+  background-color: var(--seal-wash);
+  background-image: var(--glass-control);
   border-color: var(--glass-border);
 }
 
@@ -649,7 +658,6 @@
 
 .jk-chip {
   padding: 0.35em 0.85em;
-  background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   border-radius: var(--r-full);
   font-family: var(--font-mono);
@@ -662,14 +670,14 @@
 
 .jk-chip:hover {
   color: var(--ink);
-  background: var(--glass-bg-strong);
+  background-color: var(--glass-bg-strong);
   border-color: var(--glass-border-lit);
 }
 
 /* 选中的那个榜单。aria-pressed 就是事实来源，不另加 class */
 .jk-chip[aria-pressed='true'] {
   color: var(--ink);
-  background: var(--seal-wash);
+  background-color: var(--seal-wash);
   border-color: var(--glass-border-lit);
 }
 
@@ -683,7 +691,8 @@
   flex: 1;
   min-width: 0;
   padding: 0.5em 0.9em;
-  background: var(--glass-bg);
+  background: rgba(var(--paper-c), 0.24);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.22), 0 1px 0 var(--rule);
   border: 1px solid var(--glass-border);
   border-radius: var(--r-md);
   color: var(--ink);
@@ -698,7 +707,6 @@
 .jk-juke__go {
   flex: none;
   padding: 0.5em 1.1em;
-  background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   border-radius: var(--r-md);
   color: var(--ink-soft);
@@ -710,7 +718,7 @@
 
 .jk-juke__go:hover {
   color: var(--ink);
-  background: var(--glass-bg-strong);
+  background-color: var(--glass-bg-strong);
   border-color: var(--glass-border-lit);
 }
 
@@ -734,7 +742,6 @@
 .jk-juke__all {
   flex: none;
   padding: 0.4em 0.9em;
-  background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   border-radius: var(--r-md);
   color: var(--ink-soft);
@@ -746,7 +753,7 @@
 
 .jk-juke__all:hover:not(:disabled) {
   color: var(--ink);
-  background: var(--glass-bg-strong);
+  background-color: var(--glass-bg-strong);
   border-color: var(--glass-border-lit);
 }
 
@@ -869,8 +876,8 @@
   border-radius: var(--r-lg);
   /* 底色分两层，与 global.css 的 .glass 同一个理由（R32）：X5 一类内核声称支持
      backdrop-filter 却不渲染，只有白膜的话这张卡在那些浏览器里就是透明的。 */
-  background-color: var(--glass-under, rgba(7, 7, 6, 0.55));
-  background-image: linear-gradient(var(--glass-bg-strong), var(--glass-bg-strong));
+  background-color: var(--glass-under);
+  background-image: var(--glass-surface);
   /* 长按要拖动它（R25），所以不许长按选中文字、也不许 iOS 弹那个「拷贝/查询」气泡 */
   user-select: none;
   -webkit-user-select: none;
@@ -888,29 +895,19 @@
    * （进度条也需要它 —— 不然拖进度会被滚动抢走）。
    */
   touch-action: none;
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
-    brightness(var(--glass-brightness));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
-    brightness(var(--glass-brightness));
-  /* 这里不用 --shadow-glass：状态栏浮在最上层，要一道更深的落影把它托起来 */
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 18px 44px -14px rgba(0, 0, 0, 0.66);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-glass);
 }
 
-/* 顶部那道发丝高光（与 .glass::before 同一条，就地复制一份） */
+/* 和站内面板共享边缘反光。 */
 .jk-mini__card::before {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(
-    160deg,
-    var(--glass-border-lit),
-    transparent 32%,
-    transparent 68%,
-    var(--glass-border) 100%
-  );
+  background: var(--glass-rim);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -921,7 +918,7 @@
 /* 完全不支持 backdrop-filter 的浏览器：退回不透明面板，保证读得清 */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .jk-mini__card {
-    background: var(--glass-fallback);
+    background-color: var(--glass-fallback);
   }
 }
 
@@ -1488,17 +1485,14 @@
 /* --- 门（起始页）上的状态栏 ---------------------------------------------- */
 
 /**
- * 门是全站唯一**不引 global.css** 的页面（它自己就是一整套视觉），而 R22④ 要状态栏
- * 在那儿也露脸 —— 于是它在门上拿不到任何 token，玻璃、间距、字色全部失效。
- * 这里就地补一份，钉的是 global.css 深色档的实测值。
+ * 门与站内共用 themes.css 的玻璃色板，但不引 global.css。这里只补间距、
+ * 字体和光门专用的颜色，避免覆盖玻璃面板的公共变量。
  *
  * 选择器**落在 `.jk-mini` 上而不是 `[data-portal]` 上**：那面旗挂在 `<body>`，
  * 而门自己的 `--ink: #fbfbfb`（门洞白光）定义在 `:root` 上 —— 写在 body 上的
  * `--ink` 会赢过 `:root`，把「沉麟」两个字和那枚 ⌄ 的颜色一起改掉。
  * 钉进状态栏自己的子树就没有这个问题：需要 token 的元素全在 `.jk-mini` 里面。
  *
- * 改 global.css 的 `--glass-*` / `--sand-*` 时这里要跟着改（两处是同一批值的两份拷贝，
- * 拆一个公共 tokens.css 会把整套色板的组织方式动一遍、和门自己的 --ink 打架，代价更大）。
  * `--jk-room` 与 `--p` 不用钉，它们由运行期写入；`--jk-stage` 是舞台的，门上没有舞台。
  */
 [data-portal] .jk-mini {
@@ -1524,22 +1518,9 @@
   --seal-hover: #dcc9b4;
   --rule-strong: rgba(251, 251, 251, 0.19);
 
-  --glass-bg: rgba(251, 251, 251, 0.045);
-  --glass-bg-strong: rgba(251, 251, 251, 0.075);
-  --glass-border: rgba(251, 251, 251, 0.1);
-  --glass-border-lit: rgba(251, 251, 251, 0.28);
-  --glass-blur: 20px;
-  --glass-saturate: 180%;
-  --glass-brightness: 100%;
-  --glass-fallback: #14130f;
-
   --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, 'PingFang SC',
     monospace;
-  /* 门不引 global.css，这两个也得钉（R32）：
-     - `--glass-under` 是玻璃底下那层深底，少了它门上的药丸在 X5 上会是透明的；
-     - `--font-body` 钉死中文字体栈 —— 真机上曾看到药丸的歌词里「个」被渲染成一个箭头，
-       那是字体回退挑到了图标字体，把栈写全就没有回退的余地。 */
-  --glass-under: rgba(7, 7, 6, 0.55);
+  /* 固定中文字体栈，防止歌词回退到图标字体。 */
   --font-body: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
     'Source Han Sans SC', 'Noto Sans CJK SC', 'Heiti SC', sans-serif;
 }
@@ -1581,19 +1562,44 @@
   margin-inline: auto;
 }
 
+/* 门上直接提供播放键，封面仍可展开完整控制。默认放在右上，避开题词。 */
+[data-portal] .jk-mini.is-dock:not(.is-placed) {
+  inset: calc(env(safe-area-inset-top, 0px) + 1rem) calc(env(safe-area-inset-right, 0px) + 1rem) auto auto;
+}
+
+[data-portal] .jk-mini.is-dock .jk-mini__card {
+  grid-template-columns: auto auto;
+  gap: 0.35rem;
+  border-radius: var(--r-full);
+}
+
+[data-portal] .jk-mini.is-dock .jk-mini__keys {
+  display: flex;
+}
+
+[data-portal] .jk-mini.is-dock .jk-mini__keys > :not([data-play]) {
+  display: none;
+}
+
+[data-portal] .jk-mini.is-dock .jk-key--play {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+[data-portal] .jk-mini.is-dock .jk-key--play svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
 /**
  * 门上那张卡要更看得清（R30）。站主真机反馈：在 QQ／百度的内置浏览器里打开时整页
  * 「比其他地方要黑一点」（那些 App 会给页面套一层变暗／护眼滤镜），于是药丸那圈
  * 半透明玻璃边几乎看不见 —— 「无法看清固定栏的胶囊框」。
  *
- * 修法不是把整张卡改成不透明（那就毁了门的画面），而是在门上把**边**与**底**各提一档：
- * 描边换成亮的那一档、底色的不透明度加倍。玻璃质感还在，轮廓有了。
+ * 描边换成亮的那一档，保留全站的玻璃高光与不支持背景模糊时的深底。
  */
 [data-portal] .jk-mini__card {
   border-color: var(--glass-border-lit);
-  background: rgba(251, 251, 251, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 20px 48px -12px rgba(0, 0, 0, 0.8);
 }
 
 /**
@@ -1629,8 +1635,7 @@
 
 .jk-mini.is-drag .jk-mini__card {
   transform: scale(1.03);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 26px 60px -16px rgba(0, 0, 0, 0.78);
+  box-shadow: var(--shadow-glass), 0 26px 60px -16px rgba(0, 0, 0, 0.78);
 }
 
 /* 拖动是指针能力，动效可有可无 —— 减少动态偏好下把那一下放大也去掉 */

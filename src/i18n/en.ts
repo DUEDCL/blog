@@ -45,7 +45,7 @@ export const en: Strings = {
     notes: 'Notes',
     projects: 'Work',
     music: 'Music',
-    photos: 'Gallery',
+    search: 'Search',
     tools: 'Tools',
     about: 'Contact',
   },
@@ -93,6 +93,7 @@ export const en: Strings = {
   },
 
   common: {
+    signIn: 'Sign in',
     skipToMain: 'Skip to main content',
     mainNav: 'Main navigation',
     brandCard: (site) => `${site} — contact card`,
@@ -124,6 +125,10 @@ export const en: Strings = {
   },
 
   article: {
+    contents: 'Contents',
+    previous: 'Previous',
+    next: 'Next',
+    related: 'Read more',
     updated: (date) => `Updated ${date}`,
     backTo: (section) => `← Back to ${section}`,
     /* 这一条只在「元数据译了、正文还是中文」时出现。措辞不含歉意 ——
@@ -343,6 +348,7 @@ export const en: Strings = {
   },
 
   chat: {
+    privacy: 'Chats are saved. The site owner can read and reply. Please keep personal details private.',
     hintTitle: "Chenlin's double",
     hintDesc: 'About me, this site, the things I am building — ask it.',
     hintClose: 'Dismiss',

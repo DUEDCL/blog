@@ -34,7 +34,7 @@
  * 而舞台走 BaseLayout → 一定渲染状态栏 → 一定拿到样式。
  */
 import '../styles/player.css';
-import { clientStrings, localeOf, t } from '../i18n';
+import { clientStrings, localeOf, localePath, t } from '../i18n';
 
 const locale = localeOf(Astro.url.pathname);
 const strings = t(locale).player;
@@ -86,7 +86,7 @@ const jkStrings = JSON.stringify(clientStrings(locale)).replace(/</g, '\\u003c')
         <span class="jk-mini__s" data-sub></span>
       </p>
 
-      <a class="jk-key jk-key--sm" data-open href="/music" aria-label={strings.openDeck}>
+      <a class="jk-key jk-key--sm" data-open href={localePath(locale, '/music')} aria-label={strings.openDeck}>
         <svg viewBox="0 0 24 24" aria-hidden="true"
           ><path d="M5 5h6v2H7v10h10v-4h2v6H5z"></path><path
             d="M13 4h7v7h-2V7.41l-7.3 7.3-1.41-1.41L18.59 6H13z"></path></svg
@@ -326,73 +326,32 @@ const jkStrings = JSON.stringify(clientStrings(locale)).replace(/</g, '\\u003c')
       he.style.setProperty('--jk-room', r.height + 'px');
     };
 
-    /* ---------- 补起播（R25） --------------------------------------------- */
-
-    /**
-     * 「在有些浏览器打开不会及时播放默认歌曲」这句报上来的其实是两层原因：
-     *
-     * ① 有的浏览器（iOS Safari 一类）只承认 `click`/`touchend` 为有效手势，
-     *    而门上原先只在 `pointerdown` 里试 —— 门那边已经补上另两个（见 index.astro）。
-     * ② 门上那次 `play()` 被拒之后人已经进站，而门的 `kick()` 有 `stage` 守卫、
-     *    正站永不再试；状态栏又因为 `everPlayed()` 仍是 false 而藏着 ——
-     *    于是这一趟访问再也没有音乐，连手动点播放的入口都没有。**第二层是真正的洞。**
-     *
-     * 补法：门上尝试起播时写下 `sessionStorage['music:want']`（「这一趟是想听音乐的」），
-     * 这里认那面旗 —— 还没播成之前，落在状态栏与唱盘台之外的任何一次手势都补试一次。
-     * 播成了就清旗、摘监听。没有旗（比如直接打开某篇文章）就一次都不试，
-     * 「没听过歌的人不该被塞一个播放器」那条规矩对他们照旧成立。
-     *
-     * 监听是无条件挂的（不是 `if (wants())` 才挂）：这段脚本在门之前就跑完了，
-     * 而那面旗要等门上第一个手势才写下 —— 当时判一次的话永远判到 false。
-     */
-    const WANT = 'music:want';
-    const wants = () => {
-      try {
-        return sessionStorage.getItem(WANT) === '1';
-      } catch {
-        return false;
-      }
+    // 阅读页顶栏会跟着页面一起替换，按钮只控制全站已有的音频元素。
+    const compact = matchMedia('(max-width: 46rem)');
+    let reader: HTMLButtonElement | null = null;
+    const paintReader = () => {
+      if (!reader) return;
+      const track = now();
+      reader.hidden = !track?.src || !!au.error;
+      if (reader.hidden) return;
+      const on = playing();
+      const action = on ? T().pause : T().play;
+      reader.setAttribute('aria-pressed', String(on));
+      reader.setAttribute('aria-label', action);
+      reader.title = action + ' · ' + track.title;
     };
-    const GESTURES = ['pointerdown', 'click', 'touchend', 'keydown'] as const;
-    const retry = (e: Event) => {
-      // playing() 那道守卫不能省：唱盘台的播放键自己会 toggle，而 `play` 事件要等下一个
-      // 任务才派发，只看 everPlayed() 的话这里会把刚起播的歌又按停
-      if (!wants() || everPlayed() || playing()) return;
-      // 门上让位给门自己的 kick（那边每个手势都试），不然同一下手势会试两次
-      if (document.querySelector('[data-portal]')) return;
-      if (e.target instanceof Element && e.target.closest('[data-mini], [data-deck]')) return;
-      toggle();
-    };
-    GESTURES.forEach((n) => addEventListener(n, retry, { passive: true }));
-    au.addEventListener('play', () => {
-      try {
-        sessionStorage.removeItem(WANT);
-      } catch {
-        /* 隐私模式下不可写：下一次手势会再判一次 wants()，也只是白跑一次 */
-      }
-      GESTURES.forEach((n) => removeEventListener(n, retry));
-    });
+    au.addEventListener('error', paintReader);
+    au.addEventListener('loadedmetadata', paintReader);
 
-    /**
-     * 露不露脸。三种页面各不相同：
-     *   - `[data-deck]`（/music）—— 那儿有全尺寸的唱盘台，两个一起出现是重复，永远让位；
-     *   - `[data-portal]`（起始页那道门）—— R22④ 逐字要求「在起始页面就……显示播放状态栏」，
-     *     所以门上**不设「播过一次」的门槛**，一进来就露脸，第一眼是暂停态的《特别的人》。
-     *     （这一条与 R17「那一页不出现任何别的词」相抵，是本轮站主的决定。门不引
-     *     global.css，token 由 player.css 末尾那个 `[data-portal]` 块就地补上。）
-     *   - 其余页面 —— 照旧「播过一次才出现」，**但 R25 多了一个口子**：从门进来过、
-     *     浏览器却一直拒着（`music:want` 还在）时也露脸，好让人自己点那个播放键。
-     *
-     * 判据用 DOM 里有没有这两面旗，不用 pathname：既不必操心 trailingSlash，
-     * 又能在 swap 一落地时就判出来 —— 若改成等舞台挂上来再让位，
-     * 导航到 /music 的头一两帧里悬浮窗会闪一下。
-     */
+    // 门上可以随时点播放。进站后播过才显示，唱盘台和手机阅读页用各自的控件。
     let wasHidden = true;
     const show = () => {
-      const portal = !!document.querySelector('[data-portal]');
+      paintReader();
       root.hidden =
         !!document.querySelector('[data-deck]') ||
-        (!portal && !everPlayed() && !wants());
+        (!!reader && compact.matches) ||
+        (!document.querySelector('[data-portal]') && !everPlayed());
+      if (!root.hidden) paintCover();
       /* 藏着时量不出尺寸，位置与跑马灯都算不准 —— 所以在「藏↔露」翻转的那一刻补算一次。
          只在翻转时做：show() 由 sync 频繁调用，每次都重算是白费。
          **歌词那条也要算**（R36 第五轮）：原来这儿只补了歌名，于是首屏那一刻
@@ -496,13 +455,13 @@ const jkStrings = JSON.stringify(clientStrings(locale)).replace(/</g, '\\u003c')
         const on = playing();
         setTitle(t.title);
         sub.textContent = t.subtitle;
-        paintCover();
         marquee();
         // is-playing 挂在根上，player.css 里 `.is-playing .jk-key__i--pause` 那对
         // 图标规则与转盘的 animation-play-state 就都吃到了
         root.classList.toggle('is-playing', on);
         play.setAttribute('aria-pressed', String(on));
         play.setAttribute('aria-label', on ? T().pause : T().play);
+        play.title = (on ? T().pause : T().play) + ' · ' + t.title;
         const d = dur();
         seek.max = String(d || 0);
         durEl.textContent = formatTime(d);
@@ -998,14 +957,17 @@ const jkStrings = JSON.stringify(clientStrings(locale)).replace(/</g, '\\u003c')
      * 监听留在模块顶层，全站只加一次（放进 astro:page-load 会每导航累积一层）。
      */
     const reflow = () => {
+      reader = document.querySelector<HTMLButtonElement>('[data-reader-audio]');
+      reader?.addEventListener('click', toggle);
       show();
       const pref = prefFold();
       if (pref === '2') {
         /* 吸附态现在也是默认态，所以**不再无条件撤掉它**（原来 R28 那句「跨页不记住」
            已被站主的「默认最小状态」取代）。
-           没存过位置就给一个右边缘居中的起点 —— 存的是「边 + 比例」不是像素，
+           正站没存过位置就给一个右边缘居中的起点。启动页保留样式表的右上方默认位置。
+           存的是「边 + 比例」而非像素，
            所以转屏、改窗口都不会把它甩出屏幕（见 readPos/applyPos 的注释）。 */
-        if (!readPos()) write(posKey(), JSON.stringify({ edge: 'right', t: 0.5 }));
+        if (!isPortal() && !readPos()) write(posKey(), JSON.stringify({ edge: 'right', t: 0.5 }));
         setFold(true); // 先按药丸的尺寸收好，吸附圆的基准尺寸才是对的
         setDock(true);
       } else {
@@ -1015,6 +977,7 @@ const jkStrings = JSON.stringify(clientStrings(locale)).replace(/</g, '\\u003c')
     };
     reflow();
     document.addEventListener('astro:after-swap', reflow);
+    compact.addEventListener('change', show);
     // 转屏／改窗口大小：贴边的位置按存下来的比例重算，两个跑马灯与余量也重判一次
     addEventListener('resize', () => {
       applyPos();

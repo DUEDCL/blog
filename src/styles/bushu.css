@@ -104,9 +104,9 @@
   border: 1px solid var(--glass-border);
   border-radius: var(--r-lg);
   background-color: var(--glass-under);
-  background-image: linear-gradient(var(--glass-bg), var(--glass-bg));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  background-image: var(--glass-surface);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   box-shadow: var(--shadow-glass);
 }
 

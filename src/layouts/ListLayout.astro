@@ -44,7 +44,7 @@ const strings = t(localeOf(Astro.url.pathname));
 <BaseLayout title={title} description={description} footerNote={note} width="broad">
   <header class="head glass-card rise rise-1">
     <div class="head__row">
-      <span class="vlabel">{label ?? title}</span>
+      {label && label !== title && <span class="vlabel">{label}</span>}
       <h1 class="head__title">{title}</h1>
       <p class="meta head__count">{strings.list.count(items.length)}</p>
     </div>
@@ -102,8 +102,12 @@ const strings = t(localeOf(Astro.url.pathname));
   }
 
   @media (max-width: 46rem) {
+    .head { padding: var(--sp-5); }
+    .head__row { flex-wrap: wrap; gap: var(--sp-2); }
+    .vlabel { display: none; }
     .head__title {
-      font-size: var(--text-2xl);
+      font-size: clamp(1.55rem, 7vw, 2rem);
+      line-height: 1.2;
     }
   }
 </style>

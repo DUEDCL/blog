@@ -32,7 +32,7 @@ export type NavKey =
   | 'notes'
   | 'projects'
   | 'music'
-  | 'photos'
+  | 'search'
   | 'tools'
   | 'about';
 
@@ -71,6 +71,7 @@ export interface Strings {
   common: {
     skipToMain: string;
     mainNav: string;
+    signIn: string;
     /** 头像那条链接的 aria-label，参数是站名 */
     brandCard: (site: string) => string;
     brandHome: (site: string) => string;
@@ -113,6 +114,10 @@ export interface Strings {
 
   /** 文章 / 随笔 / 作品详情页 */
   article: {
+    contents: string;
+    previous: string;
+    next: string;
+    related: string;
     updated: (date: string) => string;
     /** 底部那条回链，参数是栏目名 */
     backTo: (section: string) => string;
@@ -354,6 +359,7 @@ export interface Strings {
 
   /** 「AI 版沉麟」浮窗。开场白与那三个起手问题在 `data/chat.ts` 里，也走这份词条 */
   chat: {
+    privacy: string;
     /** 一次性引导纸条 */
     hintTitle: string;
     hintDesc: string;

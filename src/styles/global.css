@@ -6,7 +6,7 @@
 
    关键判据：
      1. 内容 = 玻璃卡，不再有「纸」与「报纸版面」。
-     2. 卡片 20px 圆角、1px 低透明边、24px 模糊、顶部受光。
+     2. 卡片使用弧边高光，透出背后的暖色光带。
      3. 悬停只提亮描边 + 极轻外发光，不做整卡位移。
    ========================================================================== */
 
@@ -127,9 +127,9 @@ html {
   background-color: var(--paper);
 }
 
-@media (max-width: 46rem) {
+@media (max-width: 64rem) {
   :root {
-    --header-offset: 11rem;
+    --header-offset: 5rem;
   }
 }
 
@@ -142,7 +142,7 @@ html {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
 }
 
@@ -164,7 +164,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* 环境光：三团固定光斑，玻璃的折射来源 */
+/* 光带固定在视口，滚动时透过面板的部分随位置变化。 */
 body::before {
   content: '';
   position: fixed;
@@ -172,9 +172,13 @@ body::before {
   z-index: -2;
   pointer-events: none;
   background-image:
-    radial-gradient(38vmax 32vmax at 50% 8%, var(--glow-1), transparent 68%),
-    radial-gradient(46vmax 40vmax at 12% 58%, var(--glow-2), transparent 70%),
-    radial-gradient(52vmax 44vmax at 92% 92%, var(--glow-3), transparent 72%);
+    radial-gradient(86% 83% at -8% -21%, transparent 71%, #f3dfc816 88%,
+      #f3dfc84d 97%, #ffe9d389 99.7%, #b098811f 100%, transparent 117%),
+    radial-gradient(97% 112% at 109% 133%, transparent 74%, #c4ad9736 91%,
+      #fff6eb6b 99.8%, #cfb79e22 100%, transparent 106%),
+    radial-gradient(55% 70% at 94% 14%, var(--glow-1), transparent 80%),
+    radial-gradient(44% 48% at 0% 42%, var(--glow-2), transparent 80%),
+    radial-gradient(52% 60% at 78% 109%, var(--glow-3), transparent 86%);
 }
 
 /* 颗粒：消掉大面积渐变的塑料感 */
@@ -299,41 +303,29 @@ hr {
 
 .glass,
 .glass-card,
-.sheet {
+.sheet,
+.brief {
   position: relative;
   background-color: var(--glass-under);
-  background-image:
-    radial-gradient(
-      120% 80% at 18% 0%,
-      rgba(255, 255, 255, 0.055),
-      transparent 58%
-    ),
-    linear-gradient(var(--glass-bg), var(--glass-bg));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
-    brightness(var(--glass-brightness));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate))
-    brightness(var(--glass-brightness));
+  background-image: var(--glass-surface);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   border: 1px solid var(--glass-border);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-glass);
 }
 
-/* 顶部受光边 */
+/* 两侧的弧面反光只叠在边缘，始终让出文字和点击区域。 */
 .glass::before,
 .glass-card::before,
-.sheet::before {
+.sheet::before,
+.brief::before {
   content: '';
   position: absolute;
-  inset: 0;
+  inset: -1px;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(
-    155deg,
-    var(--glass-border-lit),
-    transparent 34%,
-    transparent 70%,
-    var(--glass-border) 100%
-  );
+  background: var(--glass-rim);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -363,16 +355,20 @@ hr {
   box-shadow: var(--shadow-glass), var(--glow-accent);
 }
 
-.glass--strong {
-  background: var(--glass-bg-strong);
+/* 高光沿边缘滑过，文字和整张卡都不移动。 */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.glass-card--interactive, .brief, .front .glass, .mast)::before {
+    background: linear-gradient(110deg, transparent 43%, #fff 50%, transparent 57%)
+        100% 0 / 260% 100% no-repeat, var(--glass-rim);
+    transition: background-position .85s ease;
+  }
+  :is(.glass-card--interactive, .brief, .front .glass, .mast):is(:hover, :focus-within)::before {
+    background-position: 0 0;
+  }
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass,
-  .glass-card,
-  .sheet {
-    background: var(--glass-fallback);
-  }
+.glass--strong {
+  background-color: var(--glass-bg-strong);
 }
 
 /* 玻璃小标签（原竖排栏标的位置） */
@@ -384,7 +380,8 @@ hr {
   padding: 0.28rem 0.68rem;
   border: 1px solid var(--glass-border);
   border-radius: var(--r-full);
-  background: var(--glass-bg);
+  background: var(--glass-control);
+  box-shadow: var(--shadow-control);
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   font-weight: 500;
@@ -422,7 +419,8 @@ html[lang='en'] .vlabel {
   align-items: center;
   gap: var(--sp-2);
   padding: 0.42rem 0.72rem;
-  background: var(--glass-bg);
+  background: var(--glass-control);
+  box-shadow: var(--shadow-control);
   border: var(--rule-w) solid var(--glass-border);
   border-radius: var(--r-full);
   color: var(--ink-soft);
@@ -438,7 +436,7 @@ html[lang='en'] .vlabel {
 .topkey:hover {
   color: var(--ink);
   border-color: var(--glass-border-lit);
-  background: var(--glass-bg-strong);
+  background-color: var(--glass-bg-strong);
 }
 
 .topdrop {
@@ -562,20 +560,16 @@ html:not([data-theme]) .edname > span[data-for='portal'] {
 }
 
 .brief {
-  background-color: var(--glass-under);
-  background-image: linear-gradient(var(--glass-bg), var(--glass-bg));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  border: 1px solid var(--glass-border);
   border-radius: var(--r-md);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background-color: rgba(var(--paper-c), .6);
+  box-shadow: var(--shadow-control);
   transition: border-color 0.2s ease, background-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 
 .brief:hover {
   border-color: var(--glass-border-lit);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), var(--glow-accent);
+  box-shadow: var(--shadow-control), var(--glow-accent);
 }
 
 .brief > a {
@@ -647,14 +641,16 @@ html:not([data-theme]) .edname > span[data-for='portal'] {
   }
 }
 
-.rise {
-  animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
-}
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  }
 
-.rise-1 { animation-delay: 0.05s; }
-.rise-2 { animation-delay: 0.13s; }
-.rise-3 { animation-delay: 0.21s; }
-.rise-4 { animation-delay: 0.29s; }
+  .rise-1 { animation-delay: 0.05s; }
+  .rise-2 { animation-delay: 0.13s; }
+  .rise-3 { animation-delay: 0.21s; }
+  .rise-4 { animation-delay: 0.29s; }
+}
 
 /* ==========================================================================
    跨页过渡
@@ -729,6 +725,34 @@ html:not([data-theme]) .edname > span[data-for='portal'] {
 /* ==========================================================================
    正文
    ========================================================================== */
+
+/* 卡片边距和内边距共用一份版心留白，390px 屏幕保留 342px 正文。 */
+body[data-reading] .wrap--prose {
+  --reading-pad: clamp(1rem, 5vw - 0.75rem, 1.5rem);
+  max-width: 46rem;
+  overflow-wrap: anywhere;
+  padding-inline: calc(var(--sp-6) - var(--reading-pad));
+}
+
+body[data-reading] .article,
+body[data-reading] .read-more {
+  padding: var(--reading-pad) calc(var(--reading-pad) - 1px);
+  background-color: rgba(10, 9, 8, 0.76);
+}
+
+body[data-reading] .back { margin-inline: var(--reading-pad); }
+.article .prose pre { margin-inline: 0; }
+.article .prose p { text-wrap: pretty; color: #eeece9; }
+.article .prose h2 {
+  font-size: clamp(1.55rem, 2.4vw, 1.85rem);
+  line-height: 1.4;
+  padding-bottom: .8rem;
+}
+@media (max-width: 46rem) {
+  body[data-reading] .article .title { font-size: 1.75rem; line-height: 1.32; }
+  body[data-reading] .article .dek { font-size: 1rem; margin-top: 1rem; }
+  .article .prose h3 { font-size: 1.25rem; }
+}
 
 .prose {
   font-size: var(--text-base);

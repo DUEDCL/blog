@@ -30,10 +30,11 @@ const strings = t(locale);
    `i18n:` 段里了。 */
 const translation = await translationOf('posts', post.id, locale);
 const meta = localized(post.data, locale, translation);
-const { Content } = await render(translation ?? post);
+const { Content, headings } = await render(translation ?? post);
 ---
 
 <ArticleLayout
+  headings={headings}
   title={meta.title}
   description={meta.description ?? ''}
   pubDate={post.data.pubDate}

@@ -1,17 +1,21 @@
 ---
 import { Image } from 'astro:assets';
+import type { MarkdownHeading } from 'astro';
 import { SITE_TITLE, NAV } from '../consts';
 import LangSwitch from './LangSwitch.astro';
 import { localeOf, localePath, t } from '../i18n';
 import avatar from '../assets/avatar.jpg';
 
+interface Props { headings?: MarkdownHeading[] }
+const { headings } = Astro.props;
+const toc = headings?.filter((h) => h.depth === 2) ?? [];
 const path = Astro.url.pathname;
 const locale = localeOf(path);
 const strings = t(locale);
 
-/* 六项：地址加上当前语言的前缀，标签取当前语言那一份。首页那项（R14 阶段⑥ 起是
-   '/home'）在这里就滤掉了 —— 站名自己承担回首页。 */
+/* 站名回首页，栏目路径跟随语言。 */
 const items = NAV.filter((item) => item.key !== 'home').map((item) => ({
+  key: item.key,
   href: localePath(locale, item.href),
   label: strings.nav[item.key],
 }));
@@ -26,15 +30,8 @@ function isCurrent(href: string) {
 ---
 
 <header class="site-header" id="site-header">
-  {/* R44 起顶栏是**通栏的一条**，不再是浮在版心里的圆角药丸。
-      三个理由，按重要程度排：
-      ① 药丸的左边缘在 72rem 版心里，而首页刊名在 80rem 版心里 —— 渲染实测两者
-         差 64px，顶栏看起来没跟内容对齐（那是「简陋」里最不容易指出来的一条）。
-      ② 少一个大圆角。这一版全站只有浮层是圆角，顶栏虽然是浮层，但它是**页眉**，
-         刊物的页眉是通栏的。
-      ③ sticky 元素贴顶时药丸上下都有空隙，滚动内容会从缝里穿过去。
-      玻璃底仍然要 —— 它得挡住从下面滚过来的内容。 */}
-  <div class="bar glass">
+  <div class="bar">
+    <span class="bar__surface glass" aria-hidden="true"></span>
     <div class="wrap wrap--broad bar__inner">
       {/* 品牌位是两个独立链接，不是一个：头像 → 名片页，站名 → 首页（R12）。
           R29 起「名片」在 NAV 里也有一项，所以头像不再是那一页唯一的入口；
@@ -57,31 +54,57 @@ function isCurrent(href: string) {
         </a>
       </div>
 
-      <nav class="nav" aria-label={strings.common.mainNav}>
-        {
-          items.map((item) => (
-            <a
-              href={item.href}
-              class:list={['nav__link', { 'is-current': isCurrent(item.href) }]}
-              aria-current={isCurrent(item.href) ? 'page' : undefined}
-            >
-              {item.label}
-            </a>
-          ))
-        }
-      </nav>
-      {/* 导航右侧只剩账号与语言两枚键。版次键已移除：全站只有「门」这一套配色，
-          不再需要切换器。窄屏时它们与品牌同一行（导航折到下面整行）。 */}
-      {/* 账号位（R: 站点登录式）。未登录显示「登录」，已登录显示昵称/账号。
-          放这里而不是塞进 nav：nav 是页面导航，账号不是页面。
-          样式复用 global.css 的 `.topkey`，与语言键同一套长相。 */}
-      <a class="topkey acct" href="/login" data-acct title="账号">
-        <span class="acct__dot" aria-hidden="true"></span>
-        <span class="acct__text">登录</span>
-      </a>
-      <LangSwitch />
+      {headings && (
+        <button type="button" class="head-key audio-key" data-reader-audio hidden>
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 8v4M7.5 4v12M12.5 6v8M17 8v4" />
+          </svg>
+        </button>
+      )}
+      {toc.length > 0 && (
+        <button class="head-key toc-key" type="button" aria-controls="toc" aria-expanded="false" data-menu>
+          <span class="counter" aria-hidden="true"><span data-section>1</span> / {toc.length}</span>
+          {strings.article.contents}
+        </button>
+      )}
+      {!headings && (
+        <a href={localePath(locale, '/archive') + '#find'} class="head-key quick-search" aria-label={strings.nav.search}>
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="8.5" cy="8.5" r="6" /><path d="m13 13 5 5" />
+          </svg>
+        </a>
+      )}
+      <button class="head-key menu-key" type="button" aria-label={strings.common.mainNav} aria-expanded="false" aria-controls="site-menu" data-menu>
+        <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M1 5h18M1 10h18M1 15h12" />
+        </svg>
+      </button>
+      <div class="site-menu" id="site-menu">
+        <nav class="nav" aria-label={strings.common.mainNav}>
+          {items.map((item) => (
+            <a href={item.href + (item.key === 'search' ? '#find' : '')} class:list={['nav__link', { 'is-current': isCurrent(item.href) }]}
+              aria-current={isCurrent(item.href) ? 'page' : undefined}>{item.label}</a>
+          ))}
+        </nav>
+        <a class="topkey acct" href="/login" data-acct>
+          <span class="acct__dot" aria-hidden="true"></span>
+          <span class="acct__text">{strings.common.signIn}</span>
+        </a>
+        <LangSwitch />
+      </div>
     </div>
   </div>
+  {toc.length > 0 && (
+    <nav class="toc glass" id="toc" aria-label={strings.article.contents}>
+      <p class="meta">{strings.article.contents}</p>
+      {toc.map(({ slug, text }, index) => (
+        <a href={'#' + slug} data-heading={slug}>
+          <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>{text}
+        </a>
+      ))}
+    </nav>
+  )}
+  {headings && <div class="reading-line" aria-hidden="true"></div>}
 </header>
 
 <script>
@@ -104,12 +127,8 @@ function isCurrent(href: string) {
         const u = d && d.user;
         if (u) {
           el.classList.add('is-in');
-          el.title = '已登录：' + (u.nick || u.account);
+          el.title = u.nick || u.account;
           if (text) text.textContent = u.nick || u.account;
-        } else {
-          el.classList.remove('is-in');
-          el.title = '未登录，点这里登录';
-          if (text) text.textContent = '登录';
         }
       })
       .catch(() => {
@@ -118,8 +137,6 @@ function isCurrent(href: string) {
   };
 
   document.addEventListener('astro:page-load', paintAccount);
-  if (document.readyState !== 'loading') paintAccount();
-  else document.addEventListener('DOMContentLoaded', paintAccount);
 </script>
 
 <style>
@@ -169,12 +186,21 @@ function isCurrent(href: string) {
 
   /* 悬浮玻璃胶囊。通栏改为 max 80rem 居中，四边留出环境光。 */
   .bar {
+    position: relative;
     max-width: var(--measure-broad);
     margin-inline: auto;
+    padding-block: 1px;
     border-radius: var(--r-full);
-    border: var(--rule-w) solid var(--glass-border);
-    transition: background-color 0.3s ease, box-shadow 0.3s ease,
-      border-color 0.3s ease;
+  }
+
+  /* 模糊层与下拉菜单分开，让菜单也能直接采样页面背景。 */
+  .bar__surface {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    transition: background-color 0.3s ease;
   }
 
   .bar__inner {
@@ -185,17 +211,6 @@ function isCurrent(href: string) {
     padding-inline: var(--sp-5);
   }
 
-  /* 滚动后玻璃变实、底下垫一道投影。
-     R44 删掉了 `transform: translateY(-8px)` 那个「贴顶收紧」—— 通栏页眉本来就
-     贴着顶，没有可收紧的空隙，那段位移只会让整条抖一下（不携带信息，宪法第 4 条）。
-     少了它，`.site-header` 的 border box 在两种状态下逐位相同，跨页过渡的
-     `view-transition-name: site-header` 更不会插值出位移。 */
-  .site-header.is-scrolled .bar {
-    background-color: var(--glass-under);
-    background-image: linear-gradient(var(--glass-bg-strong), var(--glass-bg-strong));
-    border-color: var(--glass-border-lit);
-    box-shadow: var(--shadow-glass), 0 18px 40px -24px rgba(0, 0, 0, 0.9);
-  }
 
   .brand {
     display: inline-flex;
@@ -259,63 +274,153 @@ function isCurrent(href: string) {
     letter-spacing: 0.02em;
     white-space: nowrap;
     transition: color 0.18s ease, background-color 0.24s ease,
-      border-color 0.24s ease;
+      border-color 0.24s ease, box-shadow 0.24s ease;
   }
 
   .nav__link:hover {
     color: var(--ink);
-    background: var(--glass-bg);
+    background: var(--glass-control);
     border-color: var(--glass-border);
   }
 
   /* 当前栏目：一枚玻璃药丸，与整条顶栏同一材质。 */
   .nav__link.is-current {
     color: var(--ink);
-    background: var(--glass-bg-strong);
-    border-color: var(--glass-border-lit);
+    background: var(--glass-control), var(--seal-wash);
+    border-color: var(--glass-border);
+    box-shadow: var(--shadow-control);
   }
 
-  /* 窄屏：导航换到品牌下方，访客七项折成两行（4 + 3）。
-     算过的账（R12 那次是六项 3+3；加「工具」后改成 4 列）：
-     320px 视口下 .nav 可用约 238px，中文两字项含内边距约 46px/格，4 列 = 184px，
-     塞得下；英文 Tools/Work/Posts/Music 也都在一格里。日文「ギャラリー」偏长，
-     但 4 列时第二行三项更松，不会比旧版 3 列的六项更挤。
-     不走「一行 + 横向滚动」：没有蒙版提示的横滑等于隐藏交互。
-     导航因此比两行 3+3 略矮一点，global.css 的窄屏 --header-offset 已按
-     12.25rem 保留（误差一档 padding，锚点仍安全）。
-
-     第一行的账（375px，可用 343px）：品牌 88 + 账号键 59 + 语言键 59 +
-     两道 12px 间隙 = 230px；320px 那一档也还在 288px 以内。
-     版次键已移除，这一行比上一版松。再往这一行加东西之前先重算这笔账。 */
-  @media (max-width: 46rem) {
-    .site-header {
-      top: var(--sp-2);
-      padding-inline: var(--sp-2);
+  .site-menu { display: flex; align-items: center; gap: var(--sp-4); }
+  .head-key {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 40px;
+    padding: 0 4px;
+    font: inherit;
+    font-size: var(--text-sm);
+    text-decoration: none;
+    border: 0;
+    border-radius: var(--r-full);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    gap: 12px;
+  }
+  .head-key:is(:hover,[aria-expanded=true],[aria-pressed=true]) {
+    color: var(--seal-hover);
+    background: var(--glass-control);
+    box-shadow: var(--shadow-control);
+  }
+  .toc-key { padding-inline: 12px; }
+  .counter { color: var(--seal); }
+  .counter, .toc a span { font: var(--text-xs) var(--font-mono); }
+  .reading-line {
+    position: absolute;
+    bottom: -4px;
+    inset-inline: max(3rem, 50% - 38rem);
+    height: 2px;
+    border-radius: var(--r-full);
+    background: linear-gradient(90deg, var(--seal), var(--seal-hover));
+    transform-origin: left;
+    transform: scaleX(0);
+  }
+  .toc {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 1rem;
+    width: min(24rem, 100% - 2rem);
+    padding: 16px;
+    max-height: calc(100dvh - 7rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .toc::before { inset: 0; }
+  .toc p { color: var(--seal); padding: 2px 8px 10px; }
+  .toc a {
+    display: grid;
+    grid-template-columns: 1.65rem 1fr;
+    align-items: baseline;
+    padding: 10px 8px;
+    border-radius: var(--r-md);
+    overflow-wrap: anywhere;
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    text-decoration: none;
+    color: var(--ink-soft);
+  }
+  .toc a span { opacity: .72; }
+  .toc a:is(:hover,[aria-current]) { color: var(--seal-hover); }
+  .toc a[aria-current] {
+    background: var(--glass-control);
+    box-shadow: var(--shadow-control);
+  }
+  @media (min-width: 76rem) {
+    .toc {
+      top: calc(100% + 44px);
+      left: max(1rem, 50% - 38rem);
+      width: 13rem;
+      padding: 12px;
+      max-height: calc(100dvh - 14rem);
     }
-
-    .bar {
-      border-radius: var(--r-lg);
-    }
-
-    .bar__inner {
-      height: auto;
+    .toc a { padding-block: 7px; font-size: .8125rem; }
+  }
+  @media (max-width: 75.999rem) {
+    :global(html[data-js]) .toc-key { display: inline-flex; }
+    .toc:not(.is-open) { display: none; }
+    .bar__inner, .site-menu { gap: 8px; }
+    .nav__link { padding-inline: .55rem; }
+  }
+  /* 阅读时压低透光度，保证浮层文字与下面滚动的正文分离。 */
+  :global(body[data-reading]) .site-header, .site-header.is-scrolled { top: 8px; }
+  :global(body[data-reading]) .bar__surface, .is-scrolled .bar__surface {
+    background-color: color-mix(in srgb, var(--glass-under), var(--paper) 35%);
+  }
+  .site-menu :global(.topmenu) {
+    background-color: color-mix(in srgb, var(--glass-under), var(--paper) 80%);
+  }
+  @media (max-width: 64rem) {
+    .site-header { top: 8px; padding-inline: 8px; }
+    .bar { padding: 0; }
+    .bar__inner { height: 56px; gap: 4px; padding-inline: 12px 4px; }
+    .reading-line { inset-inline: 2rem; }
+    .brand { gap: 8px; }
+    .brand__avatar { width: 30px; height: 30px; }
+    .brand__name { font-size: var(--text-base); }
+    :global(html[data-js]) :is(.menu-key,.quick-search) { display: inline-flex; }
+    .site-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      inset-inline: 0;
+      padding: 12px 12px 16px;
       flex-wrap: wrap;
-      padding: var(--sp-3) var(--sp-4);
-      row-gap: var(--sp-2);
-      gap: var(--sp-3);
+      gap: 12px;
+      justify-content: flex-end;
+      background: var(--glass-surface), var(--glass-under);
+      -webkit-backdrop-filter: var(--glass-filter);
+      backdrop-filter: var(--glass-filter);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow-glass);
+      max-height: calc(100dvh - 80px);
+      overflow-y: auto;
     }
-
-    .nav {
-      order: 3;
-      width: 100%;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: var(--sp-1);
-    }
-
-    .nav__link {
-      text-align: center;
-    }
+    .site-menu:not(.is-open) { display: none; }
+    .site-menu :global(.topmenu) { top: auto; bottom: calc(100% + 4px); padding: 4px; }
+    .site-menu :global(.topopt) { padding: 8px 12px; }
+    .nav { width: 100%; display: grid; grid-template-columns: repeat(3,1fr); gap: 3px; }
+    .nav__link { text-align: center; padding-inline: 0; }
+    :global(html:not([data-js])) .site-header { position: relative; }
+    :global(html:not([data-js])) .bar__inner { height: auto; flex-wrap: wrap; }
+    :global(html:not([data-js])) .site-menu { position: static; display: flex; width: 100%; }
+  }
+  @media (max-width: 46rem) {
+    .audio-key:not([hidden]) { display: inline-flex; }
+  }
+  @media (max-width: 22rem) {
+    .counter { display: none; }
   }
 </style>
 
@@ -345,6 +450,7 @@ function isCurrent(href: string) {
     else if (scrolled && y < OFF) scrolled = false;
     // force 与现状相同时 toggle 不改 DOM，所以每帧调也不产生写入
     header.classList.toggle('is-scrolled', scrolled);
+    updateReader?.();
   };
 
   window.addEventListener(
@@ -358,8 +464,61 @@ function isCurrent(href: string) {
     { passive: true }
   );
 
+  // 两个菜单共用关闭行为。桌面目录由媒体查询常驻。
+  function togglePanel(key: HTMLElement, open: boolean) {
+    key.setAttribute('aria-expanded', String(open));
+    document.getElementById(key.getAttribute('aria-controls')!)?.classList.toggle('is-open', open);
+  }
+  document.addEventListener('click', (event) => {
+    const target = event.target as Element;
+    const key = target.closest<HTMLElement>('[data-menu]');
+    const active = header?.querySelector<HTMLElement>('[data-menu][aria-expanded="true"]');
+    if (active && target.closest('#site-menu') && !target.closest('a')) return;
+    if (active) togglePanel(active, false);
+    if (key && key !== active) {
+      togglePanel(key, true);
+      if (key.matches('.toc-key')) {
+        header?.querySelector<HTMLElement>('#toc a[aria-current]')?.focus({ preventScroll: true });
+      }
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const key = header?.querySelector<HTMLElement>('[data-menu][aria-expanded="true"]');
+    if (key) {
+      togglePanel(key, false);
+      key.focus();
+    }
+  });
+
+  function readerSync() {
+    const line = header?.querySelector<HTMLElement>('.reading-line');
+    const article = document.querySelector('.article');
+    if (!line || !article) return;
+    const counter = header?.querySelector('[data-section]');
+    const links = [...document.querySelectorAll<HTMLElement>('[data-heading]')];
+    const sections = links.map((link) => document.getElementById(link.dataset.heading!));
+    let last = -1;
+    return () => {
+      const end = article.getBoundingClientRect().bottom + scrollY - innerHeight;
+      const progress = end > 0 ? Math.min(1, Math.max(0, scrollY / end)) : 1;
+      line.style.transform = 'scaleX(' + progress + ')';
+      let active = 0;
+      for (const [i, section] of sections.entries()) {
+        if (section && section.getBoundingClientRect().top <= 104) active = i;
+      }
+      if (active === last || !links.length) return;
+      links[last]?.removeAttribute('aria-current');
+      links[active].setAttribute('aria-current', 'location');
+      if (counter) counter.textContent = String(active + 1);
+      last = active;
+    };
+  }
+  let updateReader: ReturnType<typeof readerSync>;
+  window.addEventListener('resize', () => updateReader?.());
   document.addEventListener('astro:page-load', () => {
     header = document.getElementById('site-header');
+    updateReader = readerSync();
     scrolled = window.scrollY > ON;
     sync();
   });

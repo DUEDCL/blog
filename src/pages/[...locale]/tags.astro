@@ -44,7 +44,6 @@ const groups = await Promise.all(
 <BaseLayout title={s.title} description={s.description} width="broad">
   <header class="head glass-card rise rise-1">
     <div class="head__row">
-      <span class="vlabel">{s.title}</span>
       <h1 class="head__title">{s.title}</h1>
       <p class="meta head__count">{s.count(tags.length)}</p>
     </div>
@@ -70,7 +69,7 @@ const groups = await Promise.all(
 
       <div class="groups">
         {groups.map(({ name, count, anchor, entries }) => (
-          <section class="group rise rise-3" id={anchor}>
+          <section class="group glass rise rise-3" id={anchor}>
             <h2 class="group__name">
               <span class="group__hash" aria-hidden="true">#</span>{name}
               <span class="group__count meta">{s.entryCount(count)}</span>
@@ -152,9 +151,10 @@ const groups = await Promise.all(
     padding: 0.38em 0.8em;
     border: var(--rule-w) solid var(--glass-border);
     border-radius: var(--r-full);
-    background: var(--glass-bg);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    background: var(--glass-control), var(--glass-under);
+    box-shadow: var(--shadow-control);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
     font-family: var(--font-mono);
     font-size: var(--text-sm);
     color: var(--ink-soft);
@@ -165,7 +165,7 @@ const groups = await Promise.all(
 
   .chip:hover {
     color: var(--ink);
-    background: var(--glass-bg-strong);
+    background-color: var(--glass-bg-strong);
     border-color: var(--seal);
   }
 
@@ -190,13 +190,6 @@ const groups = await Promise.all(
 
   .group {
     padding: var(--sp-6);
-    background-color: var(--glass-under);
-    background-image: linear-gradient(var(--glass-bg), var(--glass-bg));
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    border: 1px solid var(--glass-border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-glass);
     transition: border-color 0.5s ease, box-shadow 0.5s ease;
   }
 

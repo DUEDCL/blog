@@ -23,10 +23,11 @@ const strings = t(locale);
 
 const translation = await translationOf('notes', note.id, locale);
 const meta = localized(note.data, locale, translation);
-const { Content } = await render(translation ?? note);
+const { Content, headings } = await render(translation ?? note);
 ---
 
 <ArticleLayout
+  headings={headings}
   title={meta.title}
   description={meta.description ?? ''}
   pubDate={note.data.pubDate}

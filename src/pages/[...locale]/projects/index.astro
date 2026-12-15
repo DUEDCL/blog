@@ -29,7 +29,7 @@ const projects = await getListItems('projects', locale);
       封面支持没有删：填了 cover 的作品会在左侧多一张方图。 */}
   <header class="head glass-card rise rise-1">
     <div class="head__row">
-      <span class="vlabel">{s.label}</span>
+      {s.label !== s.title && <span class="vlabel">{s.label}</span>}
       <h1 class="head__title">{s.title}</h1>
       <p class="meta head__count">{strings.projects.count(projects.length)}</p>
     </div>
@@ -39,7 +39,7 @@ const projects = await getListItems('projects', locale);
   {projects.length > 0 ? (
     <ul class="works rise rise-2">
       {projects.map((p) => (
-        <li class="work">
+        <li class="work glass glass-card--interactive">
           <a href={p.href} class="work__main">
             {p.data.cover && (
               <div class="work__shot">
@@ -137,19 +137,6 @@ const projects = await getListItems('projects', locale);
 
   .work {
     padding: var(--sp-5) var(--sp-6);
-    background-color: var(--glass-under);
-    background-image: linear-gradient(var(--glass-bg), var(--glass-bg));
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    border: 1px solid var(--glass-border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-glass);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
-  }
-
-  .work:hover {
-    border-color: var(--glass-border-lit);
-    box-shadow: var(--shadow-glass), var(--glow-accent);
   }
 
   .work__main {
@@ -203,7 +190,8 @@ const projects = await getListItems('projects', locale);
     padding: 0.22em 0.6em;
     border: 1px solid currentColor;
     border-radius: var(--r-full);
-    background: var(--glass-bg);
+    background: var(--glass-control);
+    box-shadow: var(--shadow-control);
   }
 
   .badge--active {

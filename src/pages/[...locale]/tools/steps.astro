@@ -36,20 +36,20 @@ const s = strings.stepsTool;
       <h2 class="brief__h">{s.howTitle}</h2>
       <p>{s.how}</p>
     </section>
-    <section class="sheet brief brief--dim">
+    <section class="sheet brief">
       <h2 class="brief__h">{s.warnTitle}</h2>
       <p>{s.warn}</p>
     </section>
   </div>
 
   {/* 未登录：说清边界并给登录入口（登录后回跳到这一页） */}
-  <section class="gate rise rise-2" data-gate>
+  <section class="gate glass rise rise-2" data-gate>
     <p class="dim">{s.needLogin}</p>
     <a class="keylike" href={'/login?next=' + encodeURIComponent('/tools/steps')}>{s.goLogin} →</a>
   </section>
 
   {/* 登录后：一人一个账号、手动刷、自己的记录。自动刷步不在这页（只在后台）。 */}
-  <section class="panel rise rise-3" data-panel hidden>
+  <section class="panel glass rise rise-3" data-panel hidden>
     <div class="panel__head">
       <h2 class="sub">{s.myAccount}</h2>
       <span class="dim" data-acc-sum></span>
@@ -130,31 +130,14 @@ const s = strings.stepsTool;
 
   .brief {
     padding: var(--sp-5) var(--sp-6);
-    background: transparent;
-    border: 1px solid var(--glass-border);
-  }
-
-  .brief--dim {
-    background: transparent;
-    border-color: var(--glass-border);
   }
 
   .panel {
     padding: var(--sp-6);
-    background-color: var(--glass-under);
-    background-image: linear-gradient(var(--glass-bg), var(--glass-bg));
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    border: 1px solid var(--glass-border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-glass);
   }
 
   .gate {
     padding: var(--sp-5);
-    border: 1px solid var(--glass-border);
-    border-radius: var(--r-lg);
-    background: var(--glass-bg);
   }
 
   .brief__h {

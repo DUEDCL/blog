@@ -24,7 +24,7 @@ const albums = await getListItems('photos', locale);
 >
   <header class="head glass-card rise rise-1">
     <div class="head__row">
-      <span class="vlabel">{s.label}</span>
+      {s.label !== s.title && <span class="vlabel">{s.label}</span>}
       <h1 class="head__title">{s.title}</h1>
       <p class="meta head__count">{strings.photos.count(albums.length)}</p>
     </div>
@@ -185,8 +185,11 @@ const albums = await getListItems('photos', locale);
   }
 
   @media (max-width: 52rem) {
+    .head { padding: var(--sp-5); }
+    .head__row { flex-wrap: wrap; gap: var(--sp-2); }
+    .vlabel { display: none; }
     .head__title {
-      font-size: var(--text-2xl);
+      font-size: clamp(1.55rem, 7vw, 2rem);
     }
 
     .grid {

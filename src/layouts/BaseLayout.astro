@@ -18,6 +18,7 @@ import Footer from '../components/Footer.astro';
 import MiniPlayer from '../components/MiniPlayer.astro';
 import ChatDock from '../components/ChatDock.astro';
 import { HTML_LANG, localeOf, t } from '../i18n';
+import type { MarkdownHeading } from 'astro';
 
 interface Props {
   title?: string;
@@ -40,9 +41,10 @@ interface Props {
    * **回站的入口由功能栏左边的品牌位承担**（不然后台成了个出不去的房间）。
    */
   siteHeader?: boolean;
+  headings?: MarkdownHeading[];
 }
 
-const { width = 'page', footerNote, siteHeader = true, ...head } = Astro.props;
+const { width = 'page', footerNote, siteHeader = true, headings, ...head } = Astro.props;
 
 /* 语言从地址认（同 BaseHead）。这一处只用它写 `<html lang>` 与那条跳转链接的字，
    页头、页脚、播放器、对话框各自再认一遍 —— 它们都是独立组件，不从这里透传。 */
@@ -68,9 +70,9 @@ const wrapClass =
         音频跟着被杀掉。起始页不走这个布局，所以它自己那份 head 里也手工加了一个。 */}
     <ClientRouter />
   </head>
-  <body>
+  <body data-reading={headings ? '' : undefined}>
     <a href="#main" class="skip-link">{strings.common.skipToMain}</a>
-    {siteHeader && <Header />}
+    {siteHeader && <Header headings={headings} />}
     <main id="main" class={wrapClass}>
       <slot />
     </main>

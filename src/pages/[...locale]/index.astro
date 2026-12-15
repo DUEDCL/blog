@@ -54,10 +54,8 @@
  *      （这条改掉了 R17「这一页不出现任何别的词」—— 曲名、歌词、时间都是词，是站主本轮的决定。）
  *      门不引 global.css，状态栏要的那批 token 由 player.css 末尾的 `[data-portal] .jk-mini`
  *      就地补上；音乐本身跟它露不露脸无关（那个 `<audio>` 早被挪到 `<html>` 底下了）。
- *   3. `<ThemeBoot />` —— 管 `data-js` 与 `data-theme` 两个属性。**R44 起 data-theme
- *      回来了**（正站有四套版次），但**门自己不引 `themes.css`**，所以那个属性落在
- *      这一页的 `<html>` 上没有任何 CSS 规则会匹配 —— 门是一幅有视频的幕布，
- *      近黑是它的本体，不跟着内页换纸（判据记在 DESIGN_DECISIONS 的 DD-018）。
+ *   3. `<ThemeBoot />` 管理 data-js 与 data-theme。播放器和进站键共用 themes.css 的玻璃色板，
+ *      光门画面、头像与题词仍由这一页单独排版。
  *      这一份仍然不能省，而且必须与 BaseHead 里那份**逐字相同**：Astro 的 SPA 导航按
  *      脚本 textContent 去重，差一个字符就会各跑一次、各挂一个 after-swap 监听。
  *      换页时 Astro 用新文档的 `<html>` 属性覆盖当前的，这两个运行期属性每次 swap
@@ -85,6 +83,7 @@
  */
 import { Image } from 'astro:assets';
 import { ClientRouter } from 'astro:transitions';
+import '../../styles/themes.css';
 import MiniPlayer from '../../components/MiniPlayer.astro';
 import ThemeBoot from '../../components/ThemeBoot.astro';
 import avatar from '../../assets/avatar.jpg';
@@ -251,7 +250,7 @@ const alts = alternates(Astro.url.pathname);
 
     <script>
       /**
-       * 整页唯一的脚本：点一下或滑一下就进站。视频靠 autoplay 属性自己播，不需要脚本。
+       * 点击或滑动进站，背景视频按访客的动效和流量偏好加载。
        *
        * 走一段过场再导航（`.is-leaving`：镜头往门里推、光从门框边缘漫开），不是原地跳走 ——
        * 这一页的隐喻就是「走进门」，那段动画是这句话的动作部分。
@@ -268,17 +267,13 @@ const alts = alternates(Astro.url.pathname);
        *    累积一层。它们靠 `stage` 是不是 null 自锁：**这道守卫不能省**，否则离开门之后
        *    在正站随便滚一下滚轮，就会被送去 /home。
        *
-       * R22③ 又给每个手势加了一件事：顺带起播（见下面的 kick）。于是所有手势监听都要
-       * 先绕开状态栏 —— 它现在就浮在这一页上，在它上面拖进度条、滚滚轮、按播放键，
-       * 意思都不是「进站」，也不是「起播」。
+       * 音乐只由播放器的按键控制。进站手势绕开播放器，方便在门外单独听歌。
        */
       import { navigate } from 'astro:transitions/client';
-      import { everPlayed, playing, toggle } from '../../scripts/jukebox';
 
       /** 当前页的舞台。不在门上时是 null，下面那几个手势监听随之空转 */
       let stage: HTMLElement | null = null;
-      /** 已经绑过 click 的那个节点，防止同一个 stage 被绑第二次 */
-      let bound: HTMLElement | null = null;
+      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
       /* 兜底跟着 ENTER 走。阶段⑥ 之后不能再写 '/' —— 那就是这一页自己，
          属性万一丢了，点一下会变成「原地刷新」，看起来像门坏了。
          R46：兜底仍是中文那道首页。`data-enter` 上带的才是**当前这道门**对应的语言
@@ -292,39 +287,11 @@ const alts = alternates(Astro.url.pathname);
 
       /**
        * 手势落在状态栏上。所有手势监听开头都要问一句 —— 状态栏浮在这一页上，
-       * 在它上面滚滚轮、拖进度条、按播放键，意思既不是「进站」也不是「起播」。
+       * 在它上面滚滚轮、拖进度条、按播放键都不应触发进站。
        * （`click` 不用管：enter() 绑在 `.stage` 上，而状态栏是它的兄弟，点它不冒泡过去。）
        */
       const onMini = (e: Event) =>
         e.target instanceof Element && !!e.target.closest('[data-mini]');
-
-      /**
-       * 门上起播（R22③）。浏览器不给有声媒体开自动播的门 —— 没有用户手势的 `play()`
-       * 必被拒（门上那段背景视频能自动播，是因为它 `muted`）。所以起播分两步：
-       * 进门先试一次（Chrome 的 Media Engagement Index 攒够了就真的会响），
-       * 试不成就等第一个手势顺带把它带起来，而门本来就是「点哪儿都进站」。
-       *
-       * 两道守卫都不能省：
-       *   `stage` —— 只在门上动手。否则离开门之后，正站任何一页点一下都会突然响。
-       *   `!everPlayed()` —— 手动按了暂停再回到门口，不该被强行重开。
-       *   `!playing()` —— 一次触摸会同时派发 pointerdown 与 touchstart，两个都会走到这里；
-       *     `play()` 是同步把 `paused` 置 false 的，而 `play` 事件要等下一个任务才派发，
-       *     所以只看 `everPlayed()` 的话第二下会把刚起播的歌又按停。
-       *
-       * 被拒时 `everPlayed()` 仍是 false，下一个手势自动重试，不需要额外的状态位。
-       */
-      const kick = () => {
-        if (!stage || everPlayed() || playing()) return;
-        /* 记一面旗：「这一趟访问是想听音乐的」。被浏览器拒了也留着 —— 进站之后
-           MiniPlayer 那边认它继续补试（R25：有些浏览器只承认 click/touchend，
-           而门上试不成之后，正站因为 stage 已经是 null 就再也不会试了） */
-        try {
-          sessionStorage.setItem('music:want', '1');
-        } catch {
-          /* 隐私模式下不可写：那就只剩门上这几次机会 */
-        }
-        toggle();
-      };
 
       /**
        * 门洞在视频画面里的位置，占画面宽高的比例。实测来的：把当前帧画进 canvas 采样亮度，
@@ -393,7 +360,7 @@ const alts = alternates(Astro.url.pathname);
         if (!stage || leaving) return;
         leaving = true;
 
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (reducedMotion.matches) {
           navigate(to);
           return;
         }
@@ -417,30 +384,35 @@ const alts = alternates(Astro.url.pathname);
        * （与视频首帧同一张图），拉完才开始动。fetch 失败（离线、被拦）就退回直接挂 URL ——
        * 宁可被嗅探，也不能让门变成一张静图。
        */
-      function vid() {
-        const v = document.querySelector<HTMLVideoElement>('.plate-video');
-        if (!v || v.currentSrc || v.src) return;
+      function vid(el: HTMLElement) {
+        const v = el.querySelector<HTMLVideoElement>('.plate-video');
+        const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+        if (!v || reducedMotion.matches || connection?.saveData) return;
         const webm = v.dataset.webm || '';
         const mp4 = v.dataset.mp4 || '';
         const url = webm && v.canPlayType('video/webm') ? webm : mp4;
         if (!url) return;
-        const go = (src: string) => {
-          v.src = src;
+        const go = (blob?: Blob) => {
+          if (!v.isConnected || reducedMotion.matches) return;
+          v.src = blob ? URL.createObjectURL(blob) : url;
           v.load();
           void v.play().catch(() => {});
         };
         fetch(url)
           .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
-          .then((b) => go(URL.createObjectURL(b)))
-          .catch(() => go(url));
+          .then(go, () => go());
       }
 
       /** 把引用接到当前这一页的舞台上。门不在也要跑 —— 那一次负责把 stage 清成 null */
       function wire() {
         const el = document.getElementById('stage');
+        // 首屏初始化和 astro:page-load 可能紧邻触发，同一张门只下载一次背景。
+        if (el === stage) return;
+        const src = stage?.querySelector<HTMLVideoElement>('.plate-video')?.src;
+        if (src?.startsWith('blob:')) URL.revokeObjectURL(src);
         stage = el;
-        if (!el || bound === el) return;
-        bound = el;
+        if (!el) return;
+        vid(el);
         to = el.dataset.enter || '/home';
         // 新一份门是干净的：过场没走过、手势也没攒过
         leaving = false;
@@ -454,46 +426,12 @@ const alts = alternates(Astro.url.pathname);
          而这一页压着一段视频，load 会被推到视频可播之后；等它才绑会漏掉早到的那一下点击。
          导航过来的那些次则由下面这个监听负责（脚本本身只跑一次）。 */
       wire();
-      vid();
-      document.addEventListener('astro:page-load', () => {
-        wire();
-        // 背景视频的 src 是运行期挂的，每次落地都要现挂（新节点上没有）
-        vid();
-        // 落地就试一次自动播。攒够 MEI 的浏览器会真的响；被拒就安静地停在暂停态，
-        // 状态栏照旧显示这一首，等第一个手势
-        kick();
-      });
+      document.addEventListener('astro:page-load', wire);
 
-      /* 第一个手势顺带起播。用 pointerdown 而不是 click —— 它先于 click，
-         于是「点一下进门」这一下里，音乐是在过场开始之前就响起来的。
-         这个监听不做别的事：进站仍然由 `.stage` 上那个 click 负责 */
-      window.addEventListener('pointerdown', (e) => {
-        if (onMini(e)) return;
-        kick();
-      });
-
-      /* 键盘进站（焦点落在进站键上按 Enter/空格）走的是这条。不挑键：任何一次按键
-         都是有效的用户手势，而起播本身有 kick 里那三道守卫兜着 */
+      // 从页面空白处按回车也可以进站，聚焦按钮时交给浏览器派发原生 click。
       window.addEventListener('keydown', (e) => {
-        if (onMini(e)) return;
-        kick();
+        if (stage && e.target === document.body && e.key === 'Enter') enter();
       });
-
-      /* 同一下点击在 click 与 touchend 上再各试一次（R25）。不是冗余：
-         iOS Safari 一类只承认 click/touchend 为有效的用户手势，pointerdown 在那儿
-         起不了播 —— 而 kick 自己有守卫，已经在放了就是空操作 */
-      window.addEventListener('click', (e) => {
-        if (onMini(e)) return;
-        kick();
-      });
-      window.addEventListener(
-        'touchend',
-        (e) => {
-          if (onMini(e)) return;
-          kick();
-        },
-        { passive: true }
-      );
 
       /* 滚轮当「滑动」：这一页没有可滚的内容，滑的意思只能是「走」，所以不看方向。
          攒到 60 才触发 —— 鼠标一格滚轮就有 100，一次就走；触控板的轻微擦碰
@@ -502,7 +440,6 @@ const alts = alternates(Astro.url.pathname);
         'wheel',
         (e) => {
           if (!stage || onMini(e)) return;
-          kick();
           wheeled += Math.abs(e.deltaY) + Math.abs(e.deltaX);
           if (wheeled > 60) enter();
         },
@@ -514,7 +451,6 @@ const alts = alternates(Astro.url.pathname);
         'touchstart',
         (e) => {
           if (!stage || onMini(e)) return;
-          kick();
           y0 = e.touches[0].clientY;
         },
         { passive: true }
@@ -573,7 +509,7 @@ const alts = alternates(Astro.url.pathname);
        给灰阶同样一点点色相，文字就跟画面属于同一族了，肉眼分辨不出「偏黄」。
        R17 之后本页只剩两个颜色用户：字标（--ink）与那枚 ⌄（--muted）。 */
     --ink: #fbfbfb; /* 门洞白光实测值 */
-    --muted: #a8a5a2;
+    --muted: #eddfd1;
     --stage: #050505;
 
     /* 题词那一档。需求要「合适的特殊字体颜色」，这里逐位等于 global.css 的 --brass ——
@@ -783,7 +719,7 @@ const alts = alternates(Astro.url.pathname);
      整页可点，但总得有个东西说出「这页要往里走」。需求不许出现任何别的词，
      所以那句话变成了底部居中的一枚 ⌄：向下是「继续／往里」的通用手势方向。
      ⌄ 由两条边框转 45° 拼出来，比塞一个 SVG 省事。
-     圆形轮廓给它可点的手感与足够的触摸面积（46u 在竖屏是 46px，过得了 44px 那条线）。
+     圆形轮廓给它可点的手感，窄屏与矮屏也要保留 44px 的热区。
      ========================================================================== */
   .go {
     position: absolute;
@@ -794,14 +730,15 @@ const alts = alternates(Astro.url.pathname);
     display: flex;
     align-items: center;
     justify-content: center;
-    width: calc(46 * var(--u));
-    height: calc(46 * var(--u));
+    width: max(44px, calc(46 * var(--u)));
+    height: max(44px, calc(46 * var(--u)));
     padding: 0;
-    border: 1px solid rgba(251, 251, 251, 0.16);
+    border: 1px solid rgba(228, 205, 181, 0.48);
     border-radius: 999px;
-    background: rgba(251, 251, 251, 0.05);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
+    background: var(--glass-control), var(--glass-bg);
+    box-shadow: var(--shadow-control);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
     color: var(--muted);
     cursor: pointer;
     transition: color 0.25s var(--ease), border-color 0.25s var(--ease),
@@ -810,8 +747,8 @@ const alts = alternates(Astro.url.pathname);
 
   .go:hover {
     color: var(--ink);
-    border-color: rgba(251, 251, 251, 0.32);
-    background: rgba(251, 251, 251, 0.1);
+    border-color: rgba(251, 251, 251, 0.72);
+    background-color: var(--glass-bg-strong);
   }
 
   .go:focus-visible {
@@ -821,8 +758,8 @@ const alts = alternates(Astro.url.pathname);
 
   .go i {
     display: block;
-    width: calc(11 * var(--u));
-    height: calc(11 * var(--u));
+    width: max(10px, calc(11 * var(--u)));
+    height: max(10px, calc(11 * var(--u)));
     /* 只留右下两条边再转 45°，就是一枚 ⌄。线宽给个 1.4px 下限，
        不然小视口下 --u < 1 会把它渲染成若有若无的一根灰丝 */
     border-right: max(1.4px, calc(1.6 * var(--u))) solid currentColor;
@@ -881,30 +818,25 @@ const alts = alternates(Astro.url.pathname);
       }
     }
 
-    /* .go 自带 translateX(-50%)，同理。终值刻意停在 0.55 —— 与下面 hint 的
-       首帧对齐，两段动画接上时不跳 */
     @keyframes goIn {
       from {
         opacity: 0;
         transform: translateX(-50%) translateY(calc(14 * var(--u)));
       }
       to {
-        opacity: 0.55;
-        transform: translateX(-50%) translateY(0);
+        opacity: 0.86;
+        transform: translateX(-50%);
       }
     }
 
-    /* 呼吸：上下浮 7u、亮度来回。这枚 ⌄ 是页面上唯一的「提示」，
-       不动的话它只是个静止的图形，动起来才读得出「往这儿走」 */
     @keyframes hint {
-      0%,
-      100% {
-        opacity: 0.55;
-        transform: translateX(-50%) translateY(0);
+      0%, 100% {
+        opacity: 0.86;
+        transform: translateX(-50%);
       }
       50% {
         opacity: 1;
-        transform: translateX(-50%) translateY(calc(7 * var(--u)));
+        transform: translateX(-50%) translateY(calc(5 * var(--u)));
       }
     }
 
@@ -921,13 +853,9 @@ const alts = alternates(Astro.url.pathname);
       animation: verseIn 0.9s var(--ease) 0.62s both;
     }
 
-    /* 两段接力：goIn 进场到 1.85s 结束，hint 正好从 1.85s 起接手。
-       后声明的动画在同属性上胜过前一个，所以顺序不能反。
-       R19 把这两个数从 1.4s 顺延到 1.85s —— 题词插在中间，⌄ 得等它出来再冒头，
-       否则三样东西挤在一秒内一起浮，层次就没了 */
     .go {
-      animation: goIn 0.9s var(--ease) 0.95s both,
-        hint 2.8s ease 1.85s infinite;
+      animation: goIn 0.55s var(--ease) 0.55s both,
+        hint 2.8s ease 1.1s infinite;
     }
   }
 

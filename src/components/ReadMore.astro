@@ -1,0 +1,102 @@
+---
+import { localeOf, localePath, t } from '../i18n';
+import { getAllEntries } from '../utils/content';
+
+const path = Astro.url.pathname.replace(/\/$/, '');
+const locale = localeOf(path);
+const labels = t(locale).article;
+const entries = await getAllEntries(locale);
+const current = entries.find((entry) => entry.href === path);
+
+// 全站条目按发布日期倒序，当前位置之后是更早的一篇。
+const section = entries.filter((entry) => entry.section === current?.section);
+const index = section.findIndex((entry) => entry.href === path);
+const previous = section[index + 1];
+const next = section[index - 1];
+
+// 这篇复盘、随笔和作品描述同一个项目，优先相互推荐。其余按共同标签数、日期排。
+const orb = ['/posts/orb-nine-revisions', '/notes/story-of-my-orb', '/projects/vox']
+  .map((href) => localePath(locale, href));
+const related = current ? entries
+  .filter((entry) => entry !== current && entry !== previous && entry !== next)
+  .map((entry) => ({
+    entry,
+    score: orb.includes(path) && orb.includes(entry.href)
+      ? current.tags.length + 1
+      : current.tags.filter((tag) => entry.tags.includes(tag)).length,
+  }))
+  .filter(({ score }) => score > 0)
+  .sort((a, b) => b.score - a.score)
+  .slice(0, 2) : [];
+---
+
+{(previous || next || related.length > 0) && (
+  <nav class="read-more glass" aria-label={labels.related}>
+    {related.length > 0 && (
+      <section>
+        <h2>{labels.related}</h2>
+        {related.map(({ entry }) => (
+          <a href={entry.href}>
+            <span>{entry.sectionLabel}</span>
+            {entry.title}
+          </a>
+        ))}
+      </section>
+    )}
+    {(previous || next) && (
+      <div class="neighbors">
+        {previous && <a rel="prev" href={previous.href}><span>← {labels.previous}</span>{previous.title}</a>}
+        {next && <a rel="next" href={next.href}><span>{labels.next} →</span>{next.title}</a>}
+      </div>
+    )}
+  </nav>
+)}
+
+<style>
+  .read-more {
+    margin-top: var(--sp-5);
+    overflow-wrap: anywhere;
+  }
+
+  h2 {
+    margin-bottom: var(--sp-2);
+    font-size: var(--text-lg);
+  }
+
+  a {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-4);
+    padding-block: var(--sp-2);
+    text-decoration: none;
+  }
+
+  span {
+    color: var(--seal);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+
+  .neighbors {
+    display: flex;
+    gap: var(--sp-6);
+  }
+
+  section + .neighbors {
+    padding-top: var(--sp-4);
+    margin-top: var(--sp-4);
+    border-top: 1px solid var(--rule);
+  }
+
+  .neighbors a {
+    flex: 1;
+    display: block;
+  }
+
+  .neighbors span { display: block; margin-bottom: var(--sp-1); }
+  [rel="next"] { text-align: end; }
+
+  @media (max-width: 36rem) {
+    .neighbors { flex-direction: column; gap: var(--sp-2); }
+  }
+</style>

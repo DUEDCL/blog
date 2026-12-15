@@ -1,11 +1,7 @@
 ---
 /**
  * 文章 / 随笔的详情页布局：窄栏长阅读。
- *
- * R44 去掉了页头那张圆角玻璃卡。理由与列表页同一条：一张卡把标题、摘要、日期、
- * 标签全装进去，读起来是「一个信息盒子」，而报纸的文章头是**排版**——
- * 栏目标识、标题、副题、署名行，靠字号与一道线分层，不靠边框围起来。
- * 标签也从玻璃药丸退成等宽小字：它们是关键词，不是按钮。
+ * 页头和正文共用一个玻璃面，窄屏保留正文宽度。
  */
 import 'katex/dist/katex.min.css'; /* 自托管，不走 CDN */
 import { Image } from 'astro:assets';
@@ -13,9 +9,11 @@ import BaseLayout from './BaseLayout.astro';
 import FormattedDate from '../components/FormattedDate.astro';
 import { tagHref, tagName } from '../utils/content';
 import { localeOf, t } from '../i18n';
-import type { ImageMetadata } from 'astro';
+import type { ImageMetadata, MarkdownHeading } from 'astro';
+import ReadMore from '../components/ReadMore.astro';
 
 interface Props {
+  headings: MarkdownHeading[];
   title: string;
   description: string;
   pubDate: Date;
@@ -67,11 +65,12 @@ const upd = updatedDate
   title={title}
   description={description}
   type="article"
+  headings={Astro.props.headings}
   publishedAt={pubDate}
   image={cover?.src}
   width="prose"
 >
-  <article class="glass-card article rise rise-1">
+  <article class="article glass rise rise-1">
     <header class="head">
       <p class="meta crumbs">
         <a href={section.href}>{section.label}</a>
@@ -125,16 +124,13 @@ const upd = updatedDate
     </div>
   </article>
 
+  <ReadMore />
   <nav class="back">
     <a href={section.href}>{strings.article.backTo(section.label)}</a>
   </nav>
 </BaseLayout>
 
 <style>
-  .article {
-    padding: var(--sp-8) var(--sp-10);
-  }
-
   .crumbs a {
     text-decoration: none;
     color: var(--ink-faint);
@@ -184,9 +180,6 @@ const upd = updatedDate
     margin-top: var(--sp-4);
   }
 
-  /* 关键词退成等宽小字（上一版是玻璃药丸 + hover 换底色）。判据是它们**是什么**：
-     关键词是索引入口，不是操作按钮，药丸给了它们不该有的重量。
-     前面那个 `#` 是印刷品里标记关键词的做法，也让它们在一行里读得出边界 */
   .tags {
     display: flex;
     flex-wrap: wrap;
@@ -201,7 +194,8 @@ const upd = updatedDate
     padding: 0.28rem 0.62rem;
     border: 1px solid var(--glass-border);
     border-radius: var(--r-full);
-    background: var(--glass-bg);
+    background: var(--glass-control);
+    box-shadow: var(--shadow-control);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     letter-spacing: 0.04em;
@@ -221,15 +215,10 @@ const upd = updatedDate
     border-color: var(--seal);
   }
 
-  .tag:hover {
-    color: var(--seal);
-  }
-
   .cover {
     margin: var(--sp-8) 0 0;
   }
 
-  /* 图片也是直角了。全站只有浮层有圆角 —— 印刷品里的图是切成方的 */
   .cover :global(img) {
     border: 1px solid var(--glass-border);
     border-radius: var(--r-lg);

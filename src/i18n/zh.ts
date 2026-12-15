@@ -37,7 +37,7 @@ export const zh: Strings = {
     notes: '随笔',
     projects: '作品',
     music: '音乐',
-    photos: '图库',
+    search: '搜索',
     tools: '工具',
     about: '名片',
   },
@@ -109,6 +109,7 @@ export const zh: Strings = {
   },
 
   common: {
+    signIn: '登录',
     skipToMain: '跳到主内容',
     mainNav: '主导航',
     brandCard: (site) => `${site} 的名片`,
@@ -145,6 +146,10 @@ export const zh: Strings = {
   },
 
   article: {
+    contents: '目录',
+    previous: '上一篇',
+    next: '下一篇',
+    related: '延伸阅读',
     updated: (date) => `更新于 ${date}`,
     backTo: (section) => `← 回到${section}`,
     /* zh 用不上（中文页面的正文本来就是中文），但类型上必须有 —— 见 types.ts 的注释 */
@@ -370,6 +375,7 @@ export const zh: Strings = {
   },
 
   chat: {
+    privacy: '对话会保存，站主可查看和回复。请勿发送隐私信息。',
     hintTitle: '沉麟的分身',
     hintDesc: '关于我、这个站、我在做的东西，问它。',
     hintClose: '不看了',

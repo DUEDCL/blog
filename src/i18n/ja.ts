@@ -28,7 +28,7 @@ export const ja: Strings = {
     notes: '随筆',
     projects: '作品',
     music: '音楽',
-    photos: 'ギャラリー',
+    search: '検索',
     tools: '道具',
     about: '名刺',
   },
@@ -76,6 +76,7 @@ export const ja: Strings = {
   },
 
   common: {
+    signIn: 'ログイン',
     skipToMain: '本文へ移動',
     mainNav: 'メインナビゲーション',
     brandCard: (site) => `${site} の名刺`,
@@ -107,6 +108,10 @@ export const ja: Strings = {
   },
 
   article: {
+    contents: '目次',
+    previous: '前の記事',
+    next: '次の記事',
+    related: 'あわせて読む',
     updated: (date) => `${date} 更新`,
     backTo: (section) => `← ${section}へ戻る`,
     onlyInChinese: 'これは中国語の原文しかない。以下がその原文だ。',
@@ -325,6 +330,7 @@ export const ja: Strings = {
 
   /* 分身は訪問者に直接話しかけるので、ここだけ「です」体（冒頭の注記どおり） */
   chat: {
+    privacy: '会話は保存され、サイト管理者が確認・返信できます。個人情報は送らないでください。',
     hintTitle: '沉麟の分身',
     hintDesc: '私のこと、このサイト、いま作っているもの —— これに聞いてください。',
     hintClose: 'もう出さない',

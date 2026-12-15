@@ -17,8 +17,8 @@
   --paper-sunken: #000000;
 
   --ink: #fbfbfb;
-  --ink-soft: #a8a5a2;
-  --ink-faint: #847d75;
+  --ink-soft: #d2ceca;
+  --ink-faint: #b8b1aa;
   --ink-c: 251, 251, 251;
   --paper-c: 5, 5, 5;
 
@@ -31,9 +31,9 @@
   --press: #c4ad97;
   --press-wash: rgba(196, 173, 151, 0.12);
 
-  --glow-1: rgba(255, 255, 255, 0.18);
-  --glow-2: rgba(196, 173, 151, 0.22);
-  --glow-3: rgba(52, 48, 44, 0.4);
+  --glow-1: rgba(255, 255, 255, 0.2);
+  --glow-2: rgba(196, 173, 151, 0.34);
+  --glow-3: rgba(196, 173, 151, 0.25);
   --noise-opacity: 0.028;
 
   --glass-brightness: 102%;
@@ -52,14 +52,35 @@
 
   --glass-bg: rgba(var(--ink-c), 0.06);
   --glass-bg-strong: rgba(var(--ink-c), 0.1);
-  --glass-border: rgba(var(--ink-c), 0.1);
-  --glass-border-lit: rgba(var(--ink-c), 0.28);
-  --glass-under: rgba(var(--paper-c), 0.55);
-  --glass-blur: 24px;
-  --glass-saturate: 160%;
+  --glass-border: rgba(var(--ink-c), 0.2);
+  --glass-border-lit: rgba(var(--ink-c), 0.57);
+  --glass-under: rgba(var(--paper-c), 0.46);
+  --glass-blur: 20px;
+  --glass-saturate: 130%;
+  --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));
+
+  /* 反光沿弧边收窄，中间留给背景透光。长文章也只在两端反光。 */
+  --glass-surface:
+    radial-gradient(80% 110px at 14% -20px, #fff2, transparent 85%),
+    radial-gradient(70% 94px at 93% 105%, #f6dfc81c, transparent 85%),
+    linear-gradient(118deg, #ffffff13, #ffffff08 41%, #ffffff0d 86%, #ffffff16);
+  --glass-control:
+    radial-gradient(85% 100% at 26% -28%, #ffffff42, transparent 80%),
+    linear-gradient(145deg, #ffffff15, #ffffff06 53%, #f6dfc81c);
+  --glass-rim:
+    radial-gradient(65% 180px at 7% 0, #fffd, #fff2 50%, transparent 95%),
+    radial-gradient(50% 160px at 97% 100%, #ffe6cfc2, transparent 86%),
+    linear-gradient(120deg, #fff2, transparent 30% 70%, #fff2);
 
   --shadow-lift: 0 24px 64px -28px rgba(0, 0, 0, 0.8);
-  --shadow-glass: inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 24px 64px -28px rgba(0, 0, 0, 0.8);
+  --shadow-glass: inset 0 1px 1px #ffffff2b, inset 1px 0 1px #ffffff14,
+    inset 0 -1px 1px #ffead626, inset 0 0 16px #ffffff07,
+    0 4px 10px #0002, 0 18px 42px -18px #000a;
+  --shadow-control: inset 0 1px 1px #ffffff38, inset 0 -1px 1px #ffe6ce24,
+    0 2px 6px #0003;
   --glow-accent: 0 0 32px rgba(196, 173, 151, 0.16);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass-under: var(--glass-fallback); }
 }

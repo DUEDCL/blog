@@ -19,36 +19,14 @@ export const AUTHOR = SITE_TITLE;
 /** 每页文章数 */
 export const PAGE_SIZE = 10;
 
-/**
- * 顶栏，八项（'/home' 那项被 Header.astro 滤掉，站名自己承担回首页；访客看见七项）。
- *
- * R12 起不再是「只放栏目」：`/music` 是页面不是栏目，但它是站上常驻功能，
- * 需求原文要它「跟文章随笔作品并行」。
- *
- * **R29 加回第六项「名片」**（原话「添加『名片』栏」）：`/about` 那一页的自我介绍与
- * 建站说明都删掉了，剩下的就是名片，于是它值得一个顶栏入口 —— 头像仍然指向同一页，
- * 但那是个没有文字的入口，找不找得到全靠猜。
- *
- * **「工具」** 与音乐同类：不是内容栏目，是站上常驻的功能入口。刷步数那类小工具
- * 挂在 `/tools` 下面，账号与自动规则在后台。
- *
- * 窄屏（≤46rem）nav 折成整行。六项时是 `repeat(3, 1fr)` 的 3+3；加「工具」后
- * 访客可见七项，改走 `repeat(4, 1fr)` 的 4+3（Header.astro 里有算过的账）。
- *
- * R14 阶段⑥ 把首页那项从 '/' 改成 '/home'：根路径现在是起始页。
- * 这一项仍然被 Header.astro 滤掉，留着是因为它还有两个用户 ——
- * 语义上「首页在哪」这件事写在这里，以及首页项的 label 供别处引用。
- *
- * 标签在 `i18n/*.ts` 的 `nav` 里（中文两字等宽那条约束也记在那儿）。
- * `href` 是**不带语言前缀**的站内路径，加前缀由 `i18n/index.ts` 的 `localePath()` 做。
- */
+/** 首页由站名承担。图库发布第一组相册前，优先展示归档的标题搜索。 */
 export const NAV = [
   { key: 'home', href: '/home' },
   { key: 'posts', href: '/posts' },
   { key: 'notes', href: '/notes' },
   { key: 'projects', href: '/projects' },
   { key: 'music', href: '/music' },
-  { key: 'photos', href: '/photos' },
+  { key: 'search', href: '/archive' },
   { key: 'tools', href: '/tools' },
   { key: 'about', href: '/about' },
 ] as const;
@@ -69,18 +47,10 @@ export const EDITIONS = [{ id: 'portal' }] as const;
  */
 export const HIDDEN_SECTIONS = ['photos'] as const;
 
-/**
- * 首页底部的入口区。四张都是自动生成的页面，不需要维护。
- * 想加新入口就往这里加一项，首页会自动多一条 —— 同时要去三份 `i18n/*.ts` 的
- * `portals` 里各加一条文案（漏了就是编译错误，不会静默出个 undefined）。
- * 图库同时在顶栏与这里 —— 归档、标签本来也是「页脚 + 首页」两处，不是新模式。
- *
- * 最后那一项的 `href` 是根路径：R14 阶段⑥ 之后那道门就在 `/`。
- */
+/** 首页底部的索引和启动页入口。 */
 export const PORTALS = [
   { key: 'archive', href: '/archive' },
   { key: 'tags', href: '/tags' },
-  { key: 'photos', href: '/photos' },
   { key: 'portal', href: '/' },
 ] as const;
 

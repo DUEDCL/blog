@@ -160,7 +160,7 @@ const cards = [
     {cards.length > 0 ? (
       <ul class="cards">
         {cards.map((c) => (
-          <li class="card">
+          <li class="card glass">
             <span class="card__label">{c.label}</span>
 
             {c.qr && (
@@ -423,13 +423,6 @@ const cards = [
     align-items: flex-start;
     gap: var(--sp-3);
     padding: var(--sp-5);
-    background-color: var(--glass-under);
-    background-image: linear-gradient(var(--glass-bg), var(--glass-bg));
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    border: 1px solid var(--glass-border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-glass);
   }
 
   .card__label {
@@ -582,7 +575,8 @@ const cards = [
     font-size: var(--text-sm);
     line-height: 1.2;
     color: var(--ink-soft);
-    background: var(--glass-bg);
+    background: var(--glass-control);
+    box-shadow: var(--shadow-control);
     border: 1px solid var(--glass-border);
     border-radius: var(--r-full);
     text-decoration: none;
