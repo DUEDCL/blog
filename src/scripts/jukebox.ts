@@ -31,8 +31,8 @@ interface Ref {
   picId: string;
   source: string;
   sign: string;
-  /** 择优选源要用它去搜同名候选。不能拿 subtitle 顶替 —— 那是「歌手 · 专辑」 */
-  artist: string;
+  /** 曲库标注的完整时长，不能被播放器的实测时长覆盖。 */
+  expectedDuration?: number;
 }
 
 interface Row {
@@ -182,8 +182,6 @@ export interface View {
   res?(): void;
   /** 点歌台那一行状态字。空字符串是「清掉」 */
   say?(msg: string): void;
-  /** 第 i 首取不到直链，why 是能直接显示的一句中文 */
-  bad?(i: number, why: string): void;
 }
 
 /**
@@ -325,8 +323,17 @@ let ever = false;
 let bag: number[] = [];
 let bagAt = 0;
 
-/** 取直链的竞态令牌：连点两首时，先回来的旧结果要丢掉 */
-let want = 0;
+/** 每次选歌独立持有播放意图和恢复位置，跨页保留，切歌即失效。 */
+interface Playback {
+  via: 'outer' | 'relay' | 'official';
+  play: boolean;
+  resume: number;
+  resolving: boolean;
+  preview?: boolean;
+  issue: 'partial' | 'unavailable' | null;
+}
+let remote: Playback | null = null;
+let stallTimer: ReturnType<typeof setTimeout> | undefined;
 /** 当前展示的搜索／榜单结果。视图按钮上只放下标，对象留在这里 */
 let found: JukeTrack[] = [];
 /** 点歌台那一行状态字。存着是为了 /music 重新挂载时能回填 */
@@ -352,10 +359,11 @@ export const getVol = () => vol;
 export const hits = () => found;
 export const message = () => msg;
 export const everPlayed = () => ever;
-export const playing = () => !!au && !au.paused;
-export const time = () => au?.currentTime ?? 0;
+export const playbackIssue = () => remote?.issue ?? null;
+export const playing = () => remote?.resolving ? remote.play : !!au && !au.paused;
+export const time = () => remote?.resume || au?.currentTime || 0;
 /** 时长以配置值优先：点歌的曲目没有预知时长，才让 <audio> 说话 */
-export const dur = () => tracks[idx].duration || au?.duration || 0;
+export const dur = () => tracks[idx].duration || tracks[idx].ref?.expectedDuration || au?.duration || 0;
 export const lineAt = (k: number) => tracks[idx].lines[k]?.text ?? '';
 /** 当前曲目的封面路径／URL。空串 = 退回文字标签 */
 export const coverOf = () => tracks[idx].cover;
@@ -461,40 +469,44 @@ function nextRandom(): number {
   return bag[bagAt++];
 }
 
-export function load(i: number, play: boolean) {
+export function load(i: number, play: boolean, resume = 0) {
   if (!au) return;
+  clearTimeout(stallTimer);
   idx = (i + tracks.length) % tracks.length;
   const t = tracks[idx];
-  // 换歌就作废上一首还在路上的取直链请求 —— 连点两首时旧的会后回来
-  const my = ++want;
-
+  const r = t.ref;
+  remote = r ? { via: 'outer', play, resume, resolving: false, issue: null } : null;
+  // 远端录音要先核对是否提前结束，不能让浏览器直接把片段循环起来。
+  au.loop = mode === 2 && !r;
+  if (r) {
+    void loadLyric(idx);
+    void loadPic(idx);
+    t.duration = 0;
+    // 由访客浏览器请求公开外链，避免把机房出口能否取到地址当作播放结果。
+    t.src = r.source === 'netease' && /^[1-9]\d{0,19}$/.test(r.songId)
+      ? 'https://music.163.com/song/media/outer/url?id=' + r.songId : '';
+  }
+  if (!play) au.pause();
   if (t.src) {
-    // 同一首就别重设 src —— 重设会丢掉已缓冲的数据，重新发一次请求
-    if (au.getAttribute('src') !== t.src) au.setAttribute('src', t.src);
+    if (r || au.getAttribute('src') !== t.src) au.setAttribute('src', t.src);
+    if (play) startAudio();
   } else {
-    // 点歌进来的还没有直链。先把上一首彻底卸掉：只 pause 的话，取直链失败时
-    // 按一下播放会放出上一首的声音，而标题写着这一首
     au.pause();
     au.removeAttribute('src');
     au.load();
+    void recover();
   }
-
-  // 换歌回到词首。视图在 sync 里重建词表，再由 pulse 点亮当前行
   onIdx = -1;
   syncAll();
   pulse();
-
-  if (t.src) {
-    // 自动播放被策略拦掉就安静地停在暂停态，不弹任何东西
-    if (play) void au.play().catch(() => {});
-    return;
-  }
-  void resolve(my, idx, play);
 }
 
 export function toggle() {
   if (!au) return;
-  if (au.paused) void au.play().catch(() => {});
+  if (remote?.issue === 'unavailable') return load(idx, true, remote.resume);
+  if (remote) remote.play = !playing();
+  if (remote?.resolving) return syncAll();
+  if (au.paused) startAudio();
   else au.pause();
 }
 
@@ -503,13 +515,14 @@ export const next = () => load(mode === 3 ? nextRandom() : idx + 1, playing());
 
 export function seekTo(t: number) {
   if (!au) return;
-  au.currentTime = t;
+  if (remote && (remote.resolving || !au.readyState)) remote.resume = t;
+  else au.currentTime = t;
   if (au.paused) pulse();
 }
 
 export function cycleMode() {
   mode = (mode + 1) % MODES.length;
-  if (au) au.loop = mode === 2;
+  if (au) au.loop = mode === 2 && !remote;
   save('music:mode', String(mode));
   syncAll();
 }
@@ -536,7 +549,7 @@ function say(s: string) {
  * 打自己的 Worker。抛出的 Error.message 一律是能直接显示给人看的一句中文 ——
  * Worker 的错误体就是 `{error:"…"}`，那些话都是我自己写的，可以原样转出来。
  */
-async function api(path: string, params: Record<string, string>) {
+async function api(path: string, params: Record<string, string>, signal?: AbortSignal) {
   const u = new URL('/api/music/' + path, location.origin);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
 
@@ -546,7 +559,7 @@ async function api(path: string, params: Record<string, string>) {
     // 带着 `max-age=300`，那条头对浏览器同样生效：不关掉的话「改了歌单刷新看不到变化」
     // 会多出第二层原因（R23 报的就是这个，另一层在 Worker 的 caches.default）。
     // 命中与否从此只由边缘那 5 分钟决定，一处可控。
-    res = await fetch(u, { headers: { accept: 'application/json' }, cache: 'no-store' });
+    res = await fetch(u, { headers: { accept: 'application/json' }, cache: 'no-store', signal });
   } catch {
     throw new Error(T().juke.offline);
   }
@@ -557,45 +570,105 @@ async function api(path: string, params: Record<string, string>) {
   return data;
 }
 
-/** 拿直链。`my` 是进函数时的令牌，回来发现已经换歌了就整份丢掉 */
-async function resolve(my: number, i: number, play: boolean) {
-  const r = tracks[i].ref;
-  if (!r || !au) return;
+function startAudio() {
+  if (!au) return;
+  const current = remote;
+  const src = now().src;
+  void au.play().catch((error) => {
+    // 换歌、主动暂停、浏览器要求再次点击都不意味着音源坏了。
+    if (!current || current !== remote || now().src !== src || error.name === 'AbortError') return;
+    if (error.name === 'NotAllowedError') {
+      current.play = false;
+      syncAll();
+    } else void recover();
+  });
+  watchProgress();
+}
 
-  // 歌词、封面与直链一起要，三条互不等待
-  void loadLyric(i);
-  void loadPic(i);
-  say(fill1(T().juke.fetching, 'title', tracks[i].title));
+/** stalled 也可能只表示缓冲区已足够。只有播放位置真停住才换源。 */
+function watchProgress() {
+  clearTimeout(stallTimer);
+  if (!au || !remote?.play || remote.resolving || au.paused) return;
+  const position = au.currentTime;
+  stallTimer = setTimeout(() => {
+    if (!au || au.paused || au.ended) return;
+    if (au.currentTime === position) void recover();
+    else watchProgress();
+  }, 10000);
+}
 
-  try {
-    const data = await api('url', {
-      id: r.urlId,
-      source: r.source,
-      sign: r.sign,
-      // 这两个是让 Worker 去同名候选里择优的。上游同一次搜索里完整版与几十秒的
-      // 片段是并排的，不给这两个参数就只能听天由命 —— R14 的「VIP 播不全」
-      // 就是这么来的，见 worker.ts 里「择优选源」那段注释
-      name: tracks[i].title,
-      artist: r.artist,
-    });
-    if (my !== want) return;
-
-    // Worker 已经拦过「签名错误！」了，这里再确认一次形状，别把一句话塞进 <audio>
-    const link = txt(data.url);
-    if (!link.startsWith('https://')) throw new Error(T().juke.unavailable);
-
-    tracks[i].src = link;
-    au.setAttribute('src', link);
-    // 候选里最长的也偏短时 Worker 会标 short。如实说一句，不假装是完整版；
-    // 时长本身由 durationchange 回填，显示的是真实长度
-    say(data.short ? T().juke.partial : '');
-    if (play) void au.play().catch(() => {});
-  } catch (e) {
-    if (my !== want) return;
-    const why = e instanceof Error ? e.message : T().juke.unavailable;
-    for (const v of views) v.bad?.(i, why);
-    say(why);
+/** 只尝试同一歌曲的剩余来源。可播放的片段保留在原音频元素上，等查询结果。 */
+async function recover(clip = false) {
+  const state = remote;
+  const t = now();
+  const r = t.ref;
+  if (!au || !state || !r || state.resolving || state.issue === 'unavailable') return;
+  clearTimeout(stallTimer);
+  state.resolving = true;
+  state.resume = time();
+  au.pause();
+  syncAll();
+  if (state.via !== 'official') {
+    try {
+      const data = await api('url', {
+        id: r.urlId, source: r.source, sign: r.sign,
+        ...(state.via === 'relay' ? { via: 'official' } : {}),
+      }, AbortSignal.timeout(12000));
+      if (remote !== state) return;
+      const link = txt(data.url);
+      const preview = !!(data.short || data.preview);
+      if (link.startsWith('https://') && link !== t.src && !(clip && preview)) {
+        state.via = data.via === 'relay' ? 'relay' : 'official';
+        state.resolving = false;
+        state.preview = preview;
+        state.issue = preview ? 'partial' : null;
+        t.src = link;
+        t.duration = 0;
+        au.setAttribute('src', link);
+        if (state.play) startAudio();
+        syncAll();
+        return;
+      }
+    } catch {
+      if (remote !== state) return;
+    }
   }
+  state.resolving = false;
+  if (clip && !au.error && state.resume < au.duration) {
+    state.issue = 'partial';
+    state.resume = 0;
+    if (state.play) startAudio();
+  } else {
+    state.issue = 'unavailable';
+    state.play = false;
+  }
+  syncAll();
+  pulse();
+}
+
+function tooShort(seconds: number) {
+  const expected = now().ref?.expectedDuration;
+  return !!expected && seconds > 0 && seconds < expected - Math.max(4, expected * 0.02);
+}
+
+function checkLength() {
+  // durationchange 在载入早期可能只是流式 MP3 的估算值。
+  if (!au || !remote || remote.resolving || remote.preview || au.readyState < 3) return;
+  if (remote.issue === 'partial' && Number.isFinite(au.duration) && !tooShort(au.duration)) {
+    remote.issue = null;
+    syncAll();
+  } else if (!remote.issue && tooShort(au.duration)) void recover(true);
+}
+
+function resumeAudio() {
+  if (!au || !remote?.resume || remote.resolving) return;
+  if (remote.resume >= au.duration) {
+    void recover();
+    return;
+  }
+  au.currentTime = remote.resume;
+  remote.resume = 0;
+  pulse();
 }
 
 /**
@@ -645,6 +718,10 @@ async function loadPic(i: number) {
       song: t.ref.songId,
       sign: t.ref.sign,
     });
+    if (!t.ref.expectedDuration && typeof data.expectedDuration === 'number') {
+      t.ref.expectedDuration = data.expectedDuration;
+      if (i === idx) checkLength();
+    }
     const url = txt(data.url);
     // Worker 已经校验过前缀，这里再确认一次 —— 这个值下一步就进 img.src
     if (!url.startsWith('https://')) return;
@@ -660,6 +737,10 @@ async function loadPic(i: number) {
  * 拆出来是给 addAll() 用的：整张歌单入队时不能一首一广播。
  */
 function push(j: JukeTrack): number {
+  if (j.source === 'netease') {
+    const local = TRACKS.findIndex(t => t.neteaseId === j.songId);
+    if (local >= 0) return local;
+  }
   const had = tracks.findIndex((t) => t.ref?.songId === j.songId);
   if (had >= 0) return had;
 
@@ -681,7 +762,7 @@ function push(j: JukeTrack): number {
       picId: txt(j.picId),
       source: j.source,
       sign: j.sign,
-      artist: j.artist,
+      expectedDuration: j.expectedDuration,
     },
   });
   return i;
@@ -766,12 +847,19 @@ function syncDuration() {
   t.duration = au.duration;
   syncAll();
 }
-/**
- * 一首放完了。**单曲循环走 `au.loop`，根本不会触发 `ended`**，所以这里没有它的分支。
- * 顺序档播到队尾就停在最后一首上（不跳回第一首，也不清空），
- * 只广播一次让播放键回到「播放」形态。
- */
+/** 只有确认到达曲尾，或者已经标明是试听，才按播放模式切歌。 */
 function onEnded() {
+  clearTimeout(stallTimer);
+  if (!au || !au.ended || remote?.resolving) return;
+  if (remote && !remote.issue && tooShort(au.currentTime)) {
+    void recover();
+    return;
+  }
+  if (mode === 2) {
+    au.currentTime = 0;
+    startAudio();
+    return;
+  }
   if (mode === 0 && idx >= tracks.length - 1) {
     syncAll();
     pulse();
@@ -818,8 +906,16 @@ export function init(el: HTMLAudioElement) {
     // rAF 只在播放时转；raf 非 0 说明上一轮还没停，别开第二条
     if (!raf) raf = requestAnimationFrame(tick);
   });
-  el.addEventListener('pause', syncAll);
-  el.addEventListener('durationchange', syncDuration);
+  el.addEventListener('pause', () => {
+    if (el.paused) clearTimeout(stallTimer);
+    syncAll();
+  });
+  el.addEventListener('loadedmetadata', resumeAudio);
+  el.addEventListener('durationchange', () => { syncDuration(); checkLength(); });
+  el.addEventListener('canplay', checkLength);
+  el.addEventListener('error', () => { if (el.error) void recover(); });
+  el.addEventListener('waiting', watchProgress);
+  el.addEventListener('stalled', watchProgress);
   el.addEventListener('ended', onEnded);
 
   // 把第一首接上（`preload="none"`，这一步不会下载任何音频数据）

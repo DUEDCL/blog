@@ -321,8 +321,9 @@ export const en: Strings = {
       found: (what, n) =>
         `${what}: ${n} tracks. Tap one to queue it, or play them all.`,
       offline: 'No connection. Try again in a moment',
-      unavailable: 'This one is unavailable right now. Try another',
-      partial: 'Upstream only has a clip of this one — it plays as far as it goes',
+      unavailable: 'Playback unavailable',
+      partial: 'Preview only',
+      openSong: 'Open in NetEase',
       fetching: (title) => `Fetching “${title}”…`,
       quoted: (kw) => `“${kw}”`,
       /* 「沉麟推荐」用 authorName 那一份写法（Chenlin），与站上别处提到他时一致 */

@@ -348,8 +348,9 @@ export const zh: Strings = {
       none: (what) => `${what}：一首都没有。`,
       found: (what, n) => `${what}：${n} 首，点一首加到队列，或者全部播放。`,
       offline: '网络没通，等会儿再试',
-      unavailable: '这首现在拿不到，换一首',
-      partial: '上游这首只有片段，能播多少算多少',
+      unavailable: '暂时无法播放',
+      partial: '仅可试听片段',
+      openSong: '去网易云音乐听',
       fetching: (title) => `正在取 ${title}…`,
       /* 中文这一份故意不加引号 —— 他不用「」，而搜索词接在「正在取」后面本来就读得出来 */
       quoted: (kw) => kw,

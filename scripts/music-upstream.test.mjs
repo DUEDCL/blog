@@ -74,6 +74,26 @@ test('official search normalizes old/new artist fields and clamps count', async 
   assert.ok(MUSIC_CACHE_VERSION);
 });
 
+test('search retains full-track duration in seconds and ignores malformed values', async () => {
+  const songs = [
+    { ...song(1), duration: 214153 }, { ...song(2), dt: 29000 },
+    { ...song(3), dt: 0, duration: 156789 }, { ...song(4), duration: -10 },
+    { ...song(5), dt: '30000' }, song(6),
+  ];
+  const { api } = stub(() => response({ code: 200, result: { songs, songCount: songs.length } }));
+  const { items } = await read(await api(url('search', { q: '歌' })));
+  assert.deepEqual(items.map(t => t.expectedDuration), [214.153, 29, 156.789, undefined, undefined, undefined]);
+});
+
+test('playlist and hydrated song details both preserve full duration in playlist order', async () => {
+  const { api, calls } = stub(({ url: u }) => u.pathname.endsWith('/playlist/detail')
+    ? response({ code: 200, playlist: { id: 3778678, trackCount: 2, trackIds: [{ id: 1 }, { id: 2 }], tracks: [{ ...song(2), dt: 403968 }] } })
+    : response({ code: 200, songs: [{ ...song(1), duration: 285000 }] }));
+  const { items } = await read(await api(url('list', { id: '3778678' })));
+  assert.deepEqual(items.map(t => t.expectedDuration), [285, 403.968]);
+  assert.equal(calls.length, 2);
+});
+
 test('search respects n and explicit zero results without treating malformed 200 as empty', async () => {
   const good = stub(() => response({ code: 200, result: { songs: [song(1), song(2)], songCount: 2 } }));
   assert.equal((await read(await good.api(url('search', { q: '歌', n: '1' })))).items.length, 1);
@@ -157,10 +177,11 @@ test('last metadata fallback rejects fake successful objects and reports no-stor
   assert.ok(data.error.includes('站内曲目'));
 });
 
-test('legacy picId/sign use songId and matching official album cover', async () => {
-  const { api, calls } = stub(() => response({ code: 200, songs: [song(1808652335)] }));
+test('legacy picId/sign use songId and matching official album cover and duration', async () => {
+  const { api, calls } = stub(() => response({ code: 200, songs: [song(1), { ...song(1808652335), duration: 233472 }] }));
   const data = await read(await api(url('pic', { id: '109951166341738895', song: '1808652335', source: 'netease', sign: 'old-sign' })));
   assert.equal(data.url, 'https://p1.music.126.net/cover.jpg');
+  assert.equal(data.expectedDuration, 233.472);
   assert.deepEqual(JSON.parse(calls[0].url.searchParams.get('ids')), ['1808652335']);
   assert.equal(calls[0].url.searchParams.has('sign'), false);
 });
@@ -191,6 +212,24 @@ test('URL prefers the relay when it serves real audio, without touching the offi
     assert.deepEqual(calls.map(c => c.url.hostname), [RELAY_HOST]);
     assert.equal(calls[0].url.searchParams.has('sign'), false);
   }
+});
+
+test('relay exposes total bytes, never the size of its partial response', async () => {
+  const { api } = stub(() => relayAudio({ headers: {
+    'content-type': 'audio/mpeg', 'content-length': '2048', 'content-range': 'bytes 0-2047/481115',
+  } }));
+  const data = await read(await api(url('url', old)));
+  assert.equal(data.bytes, 481115);
+  assert.equal(data.short, undefined);
+});
+
+test('a failed or clipped relay can be skipped to get a fresh provider URL', async () => {
+  const { api, calls } = stub(({ url: u }) => isRelay(u) ? relayAudio()
+    : u.hostname === 'music.163.com' ? response({ code: 200, data: [remote()] }) : mp3());
+  const res = await api(url('url', { ...old, via: 'official' }));
+  assert.equal((await read(res)).url, 'https://m801.music.126.net/audio.mp3');
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(calls.map(c => c.url.hostname), ['music.163.com', 'm801.music.126.net']);
 });
 
 test('URL falls back to the official API when the relay answers HTML instead of audio', async () => {

@@ -303,8 +303,9 @@ export const ja: Strings = {
       found: (what, n) =>
         `${what}：${n} 曲。一曲タップでキューに入る、または全部再生。`,
       offline: 'ネットが通っていない。あとでもう一度',
-      unavailable: 'この曲はいま取れない。別のを',
-      partial: '上流にはこの曲の一部しかない。流せるところまで流す',
+      unavailable: '現在再生できません',
+      partial: '試聴のみ',
+      openSong: '網易雲音楽で聴く',
       fetching: (title) => `「${title}」を取得中…`,
       quoted: (kw) => `「${kw}」`,
       charts: { mine: '沉麟のおすすめ', hot: 'ヒットチャート', original: 'オリジナル' },

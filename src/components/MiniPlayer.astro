@@ -84,6 +84,10 @@ const jkStrings = JSON.stringify(clientStrings(locale)).replace(/</g, '\\u003c')
           ></span
         >
         <span class="jk-mini__s" data-sub></span>
+        <span class="jk-mini__s" data-issue role="status" hidden>
+          <span data-reason></span>
+          <a data-provider target="_blank" rel="noopener noreferrer">{t(locale).music.juke.openSong} ↗</a>
+        </span>
       </p>
 
       <a class="jk-key jk-key--sm" data-open href={localePath(locale, '/music')} aria-label={strings.openDeck}>
@@ -211,6 +215,7 @@ const jkStrings = JSON.stringify(clientStrings(locale)).replace(/</g, '\\u003c')
     lineAt,
     next,
     now,
+    playbackIssue,
     playing,
     prev,
     seekTo,
@@ -239,6 +244,9 @@ const jkStrings = JSON.stringify(clientStrings(locale)).replace(/</g, '\\u003c')
       titleTwin.textContent = text;
     };
     const sub = pick('[data-sub]');
+    const notice = pick('[data-issue]');
+    const reason = pick('[data-reason]');
+    const provider = pick<HTMLAnchorElement>('[data-provider]');
     const line = pick('[data-line]');
     /** 歌词的滚动窗口（R36 第五轮那一层）。`is-marquee` 与 `--jk-step` 都写在它身上 */
     const lineBox = pick('.jk-win');
@@ -332,7 +340,7 @@ const jkStrings = JSON.stringify(clientStrings(locale)).replace(/</g, '\\u003c')
     const paintReader = () => {
       if (!reader) return;
       const track = now();
-      reader.hidden = !track?.src || !!au.error;
+      reader.hidden = !track?.src && !track?.ref;
       if (reader.hidden) return;
       const on = playing();
       const action = on ? T().pause : T().play;
@@ -455,6 +463,15 @@ const jkStrings = JSON.stringify(clientStrings(locale)).replace(/</g, '\\u003c')
         const on = playing();
         setTitle(t.title);
         sub.textContent = t.subtitle;
+        const issue = playbackIssue();
+        const song = t.ref?.songId;
+        sub.hidden = !!issue;
+        notice.hidden = !issue;
+        const text = issue ? T().juke[issue] : '';
+        if (reason.textContent !== text) reason.textContent = text;
+        provider.hidden = !song;
+        if (issue && song) provider.href = 'https://music.163.com/song?id=' + encodeURIComponent(song);
+        else provider.removeAttribute('href');
         marquee();
         // is-playing 挂在根上，player.css 里 `.is-playing .jk-key__i--pause` 那对
         // 图标规则与转盘的 animation-play-state 就都吃到了
@@ -987,3 +1004,17 @@ const jkStrings = JSON.stringify(clientStrings(locale)).replace(/</g, '\\u003c')
     });
   }
 </script>
+
+<style is:global>
+  .jk-mini [data-issue] {
+    white-space: normal;
+  }
+
+  .jk-mini [data-provider]:not([hidden]),
+  .jk-deck [data-provider]:not([hidden]) {
+    display: inline-block;
+    color: var(--seal-hover);
+    white-space: nowrap;
+    margin-inline-start: var(--sp-1, 0.25rem);
+  }
+</style>

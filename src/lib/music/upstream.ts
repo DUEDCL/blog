@@ -52,6 +52,13 @@ function checked(data: unknown): Record<string, unknown> {
   return root;
 }
 
+/** Official playlists use dt, while search and hydrated details use duration. */
+function durationSeconds(row: Record<string, unknown>): number | undefined {
+  for (const ms of [row.dt, row.duration]) {
+    if (typeof ms === 'number' && Number.isSafeInteger(ms) && ms > 0) return ms / 1000;
+  }
+}
+
 function track(raw: unknown): JukeTrack | null {
   const row = object(raw);
   const songId = musicId(row.id);
@@ -63,6 +70,7 @@ function track(raw: unknown): JukeTrack | null {
     songId, title,
     artist: artists.map(a => text(object(a).name)).filter(Boolean).join(' / '),
     album: text(album.name),
+    expectedDuration: durationSeconds(row),
     urlId: songId,
     lyricId: songId,
     // New records use songId here. The pic route resolves by `song`, so old image
@@ -284,7 +292,7 @@ export class MusicSession {
     });
   }
 
-  async picture(id: string): Promise<string> {
+  async detail(id: string): Promise<{ url: string; expectedDuration?: number }> {
     return this.official('/api/song/detail', { ids: JSON.stringify([id]) }, data => {
       const root = checked(data);
       if (!Array.isArray(root.songs)) throw broken();
@@ -292,7 +300,7 @@ export class MusicSession {
       if (!row) throw new MusicError(404, '这首歌暂时没有封面');
       const url = mediaUrl(object(row.al ?? row.album).picUrl);
       if (!url) throw broken();
-      return url;
+      return { url, expectedDuration: durationSeconds(row) };
     });
   }
 

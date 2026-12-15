@@ -120,6 +120,8 @@ export interface JukeTrack {
   /** 多个歌手已经拼成一行，前端不再处理数组 */
   artist: string;
   album: string;
+  /** 官方曲库记录的完整时长（秒）。缺失时不能只凭音频较短判定为试听。 */
+  expectedDuration?: number;
   /** 取直链用的 id，与 songId 常相等但不保证 */
   urlId: string;
   lyricId: string;

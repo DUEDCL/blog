@@ -94,6 +94,10 @@ const first = TRACKS[0];
         <p class="jk-ctl__now">
           <span class="jk-ctl__t" data-title>{first.title}</span>
           <span class="jk-ctl__s" data-sub>{first.subtitle}</span>
+          <span class="jk-ctl__s" data-issue role="status" hidden>
+            <span data-reason></span>
+            <a data-provider target="_blank" rel="noopener noreferrer">{s.juke.openSong} ↗</a>
+          </span>
         </p>
 
         <div class="jk-ctl__keys">
@@ -323,6 +327,7 @@ const first = TRACKS[0];
     load,
     next,
     now,
+    playbackIssue,
     playing,
     prev,
     seekTo,
@@ -366,6 +371,9 @@ const first = TRACKS[0];
 
     const elTitle = pick('[data-title]');
     const elSub = pick('[data-sub]');
+    const notice = pick('[data-issue]');
+    const reason = pick('[data-reason]');
+    const provider = pick<HTMLAnchorElement>('[data-provider]');
     const elLabel = pick('[data-label]');
     /* 中心标签那张封面，以及它外面那个圆 —— `has-cover` 加在圆上，
        文字与图靠它二选一（两个都在 `.jk-vinyl__label` 里） */
@@ -589,6 +597,14 @@ const first = TRACKS[0];
 
         elTitle.textContent = t.title;
         elSub.textContent = t.subtitle;
+        const issue = playbackIssue();
+        const song = t.ref?.songId;
+        notice.hidden = !issue;
+        const text = issue ? T().juke[issue] : '';
+        if (reason.textContent !== text) reason.textContent = text;
+        provider.hidden = !song;
+        if (issue && song) provider.href = 'https://music.163.com/song?id=' + encodeURIComponent(song);
+        else provider.removeAttribute('href');
         elLabel.textContent = t.title;
         paintCover();
         elDur.textContent = d ? formatTime(d) : '—';
@@ -604,6 +620,10 @@ const first = TRACKS[0];
            所以只改这一行的时长格 */
         const cell = rows[i]?.querySelector('.jk-row__d');
         if (cell) cell.textContent = d ? formatTime(d) : '—';
+        // 重试或恢复播放时，把错误提示换回歌手和专辑。
+        rows[i].classList.toggle('is-bad', issue === 'unavailable');
+        const sub = rows[i].querySelector('.jk-row__s');
+        if (sub) sub.textContent = issue === 'unavailable' ? T().juke.unavailable : t.subtitle;
         revealRow(i);
 
         const on = playing();
@@ -668,15 +688,6 @@ const first = TRACKS[0];
 
       say(m) {
         elMsg.textContent = m;
-      },
-
-      /** 这一首取不到：只在它自己那行留一句话。不弹窗、不清队列、不动播放态 */
-      bad(i, why) {
-        const r = rows[i];
-        if (!r) return;
-        r.classList.add('is-bad');
-        const s = r.querySelector('.jk-row__s');
-        if (s) s.textContent = why;
       },
     };
 

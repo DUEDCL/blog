@@ -4,7 +4,7 @@ import { MusicError, MusicSession, musicId, type MusicOptions } from './upstream
 
 export const MUSIC_API_PREFIX = '/api/music/';
 /** Bump the internal cache namespace when provider/record semantics change. */
-export const MUSIC_CACHE_VERSION = 'official-anonymous-v1';
+export const MUSIC_CACHE_VERSION = 'duration-v2';
 
 /**
  * Browser-fetchable audio endpoint for the datacenter-egress case.
@@ -34,7 +34,7 @@ function directAudioUrl(id: string): string {
  * here turns that into an honest "try the provider" instead of a silent dead
  * <audio>. Only a small prefix is read; the visitor's browser fetches the media.
  */
-async function probeRelay(url: string, options: MusicOptions): Promise<boolean> {
+async function probeRelay(url: string, options: MusicOptions): Promise<false | { bytes?: number }> {
   const fetchImpl = options.fetch ?? ((u: string, init: RequestInit) => fetch(u, init));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.min(options.timeoutMs ?? 4000, 6000));
@@ -61,7 +61,10 @@ async function probeRelay(url: string, options: MusicOptions): Promise<boolean> 
     if (head.length < 4) return false;
     const ascii = (s: number, n: number) => String.fromCharCode(...head.subarray(s, s + n));
     const mp3 = head[0] === 0xff && (head[1] & 0xe0) === 0xe0;
-    return ascii(0, 3) === 'ID3' || mp3 || ascii(0, 4) === 'fLaC' || ascii(0, 4) === 'OggS' || ascii(4, 4) === 'ftyp';
+    if (!(ascii(0, 3) === 'ID3' || mp3 || ascii(0, 4) === 'fLaC' || ascii(0, 4) === 'OggS' || ascii(4, 4) === 'ftyp')) return false;
+    const range = /^bytes 0-\d+\/(\d+)$/.exec(res.headers.get('content-range') ?? '');
+    const bytes = Number(res.status === 206 ? range?.[1] : res.headers.get('content-length'));
+    return Number.isSafeInteger(bytes) && bytes > 0 ? { bytes } : {};
   } catch {
     return false;
   } finally {
@@ -117,22 +120,12 @@ export function createMusicApi(options: MusicOptions = {}) {
       // `sign` belonged to the retired proxy, not to NetEase authorization. New
       // records still carry a marker for old frontends; old signatures are ignored.
       if (action === 'url') {
-        /* Playback must not depend on the Worker's egress. NetEase's player/url
-           refuses datacenter ranges (measured 2026-11-03: 8/8 songs rejected from
-           Cloudflare while 3/8 worked from an ordinary IP), and the official
-           `song/media/outer/url` shortcut 302s to `/404` for many tracks
-           (measured 2026-11-05). Neither is a rights verdict, so surfacing
-           "membership/copyright" was wrong.
-
-           The relay below answers with real audio bytes + `ACAO: *`, so the
-           visitor's browser fetches and plays it directly (the Worker never
-           proxies media). It is tried first because it is the only path measured
-           to play for the default playlist; the official provider stays as the
-           fallback for tracks the relay lacks. */
-        const relay = directAudioUrl(id);
+        // The browser tries the public song URL first. If a fallback relay clip
+        // fails the duration check, explicitly skip it on the final attempt.
+        const relay = p.get('via') === 'official' ? '' : directAudioUrl(id);
         if (relay) {
-          const ok = await probeRelay(relay, options);
-          if (ok) return json({ url: relay, verified: true, via: 'relay' }, CACHE.none);
+          const probe = await probeRelay(relay, options);
+          if (probe) return json({ url: relay, verified: true, via: 'relay', ...probe }, CACHE.none);
         }
         try {
           return json(await session.link(id));
@@ -145,7 +138,7 @@ export function createMusicApi(options: MusicOptions = {}) {
       }
       const song = musicId(p.get('song'));
       if (!song) throw new MusicError(400, action === 'pic' ? '缺参数（封面还要 song）' : '缺参数（歌词还要 song）');
-      if (action === 'pic') return json({ url: await session.picture(song) }, CACHE.pic);
+      if (action === 'pic') return json(await session.detail(song), CACHE.pic);
       const lyrics = await session.lyrics(song);
       return json(lyrics, lyrics.lyric ? CACHE.lyric : CACHE.none);
     } catch (error) {

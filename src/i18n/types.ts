@@ -318,6 +318,8 @@ export interface Strings {
       unavailable: string;
       /** 只有试听片段 */
       partial: string;
+      /** 打开当前歌曲的官方页面 */
+      openSong: string;
       /** 正在取某一首的直链 */
       fetching: (title: string) => string;
       /**

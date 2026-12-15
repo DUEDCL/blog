@@ -24,6 +24,8 @@
  */
 
 export interface Track {
+  /** 只把相同平台的同一录音映射到站内文件，避免误播同名翻唱。 */
+  neteaseId?: string;
   /** 用作 DOM id 与列表 key，也是文件名 */
   id: string;
   title: string;
@@ -48,6 +50,7 @@ export interface Track {
 export const TRACKS: Track[] = [
   {
     id: 'te-bie-de-ren',
+    neteaseId: '28403111',
     title: '特别的人',
     subtitle: '方大同 · 危险世界',
     src: '/audio/te-bie-de-ren.mp3',
